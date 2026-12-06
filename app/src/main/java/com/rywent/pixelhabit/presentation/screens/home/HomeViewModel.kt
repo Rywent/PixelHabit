@@ -43,6 +43,8 @@ class HomeViewModel @Inject constructor(
     private val userId = "default_user"
     private var previousStreak: Int? = null
     private var streakPanelJob: Job? = null
+    private var todayHabitsJob: Job? = null
+    private var loadedDate: LocalDate? = null
     private var isFirstLoad = true
 
     companion object {
@@ -55,7 +57,7 @@ class HomeViewModel @Inject constructor(
         initializeUser()
         collectLifestyles()
         collectUserStreak()
-        loadTodayHabits()
+        refreshToday()
     }
 
     private fun initializeUser() {
@@ -64,7 +66,6 @@ class HomeViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     userName = getUserName(),
-                    currentDate = getCurrentDate(),
                     currentStreak = user.currentStreak
                 )
             }
@@ -120,31 +121,20 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    private fun loadTodayHabits() {
-        viewModelScope.launch {
+    fun refreshToday() {
+        val today = LocalDate.now()
+        if (today == loadedDate) return
+        loadedDate = today
+        todayHabitsJob?.cancel()
+        todayHabitsJob = viewModelScope.launch {
+            _uiState.update { it.copy(currentDate = getCurrentDate(today)) }
             habitRepository.resetWeeklyProgressIfNeeded(userId)
             habitRepository.checkAndResetStreaks(userId)
             updateGlobalStreak()
 
-            val todayDateString = LocalDate.now().toString()
-            val dayOfWeek = LocalDate.now().dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.US)
-            val (startOfWeek, endOfWeek) = getWeekRange()
-
-            val today = LocalDate.now()
-            val lastMn = today
-                .minusWeeks(1)
-                .with(DayOfWeek.MONDAY)
-                .toString()
-
-
-            val lasSu = today
-                .minusWeeks(1)
-                .with(DayOfWeek.SUNDAY)
-                .toString()
-
-            launch { collectWeekCompletions(startOfWeek, endOfWeek) }
-            launch { collectLastWeekCompletions(lastMn,lasSu) }
-            collectTodayHabits(todayDateString, dayOfWeek)
+            val dayOfWeek = today.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.US)
+            launch { collectWeekCompletions(today) }
+            collectTodayHabits(today.toString(), dayOfWeek)
         }
     }
 
@@ -167,7 +157,7 @@ class HomeViewModel @Inject constructor(
                     reason = null,
                     isPostponed = false
                 )
-                loadTodayHabits()
+                updateGlobalStreak()
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -195,7 +185,7 @@ class HomeViewModel @Inject constructor(
                     reason = if (isPostponed) reason.ifBlank { null } else null,
                     isPostponed)
 
-                loadTodayHabits()
+                updateGlobalStreak()
 
                 _uiState.update {
                     it.copy(
@@ -210,35 +200,13 @@ class HomeViewModel @Inject constructor(
     }
 
 
-    // week
-    private fun getWeekRange(): Pair<String, String> {
-        val today = LocalDate.now()
-        val startOfWeek = today.with(java.time.DayOfWeek.MONDAY)
-        val endOfWeek = today.with(java.time.DayOfWeek.SUNDAY)
-        return startOfWeek.toString() to endOfWeek.toString()
-    }
-
-    private suspend fun collectWeekCompletions(startOfWeek: String, endOfWeek: String) {
-        habitRepository.getWeekCompletionsFlow(startOfWeek, endOfWeek).collect { completions ->
-            _uiState.update { it.copy(weekStat = calculateWeekStats(completions)) }
+    private suspend fun collectWeekCompletions(today: LocalDate) {
+        val start = today.with(DayOfWeek.MONDAY)
+        val end = today.with(DayOfWeek.SUNDAY)
+        habitRepository.getWeekCompletionsFlow(start.toString(), end.toString()).collect { completions ->
+            _uiState.update { it.copy(weekStat = calculateWeekStats(completions, today)) }
         }
     }
-
-    private suspend fun collectLastWeekCompletions(startOfWeek: String, endOfWeek: String) {
-        habitRepository.getWeekCompletionsFlow(startOfWeek, endOfWeek).collect { completions ->
-            val weekStartDate = LocalDate.parse(startOfWeek)
-            _uiState.update {
-                it.copy(lastWeekStat = calculateWeekStatsForRange(completions, weekStartDate))
-            }
-        }
-    }
-
-
-    fun onStatisticsTabSelected(index: Int) {
-        _uiState.update { it.copy(selectedStatisticsTabIndex = index) }
-    }
-
-
 
     private suspend fun collectTodayHabits(todayDateString: String, dayOfWeek: String) {
         habitRepository.getHabitsForToday(userId, todayDateString).collect { habits ->
@@ -323,15 +291,16 @@ class HomeViewModel @Inject constructor(
 
     private fun getUserName(): String = "Rywent"
 
-    private fun getCurrentDate(): String {
-        val today = LocalDate.now()
+    private fun getCurrentDate(today: LocalDate): String {
         val formatter = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault())
         return "Today's ${today.format(formatter).replaceFirstChar { it.uppercase() }}"
     }
 
-    private fun calculateWeekStats(completions: List<HabitCompletionEntity>): List<DayStat> {
-        val today = LocalDate.now()
-        val startOfWeek = today.with(java.time.DayOfWeek.MONDAY)
+    private fun calculateWeekStats(
+        completions: List<HabitCompletionEntity>,
+        today: LocalDate
+    ): List<DayStat> {
+        val startOfWeek = today.with(DayOfWeek.MONDAY)
         val dayNames = listOf("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su")
 
         return dayNames.mapIndexed { index, shortName ->
@@ -343,23 +312,6 @@ class HomeViewModel @Inject constructor(
             DayStat(shortName = shortName, value = value)
         }
     }
-    private fun calculateWeekStatsForRange(
-        completions: List<HabitCompletionEntity>,
-        weekStart: LocalDate
-    ): List<DayStat> {
-        val dayNames = listOf("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su")
-        val today = LocalDate.now()
-
-        return dayNames.mapIndexed { index, shortName ->
-            val date = weekStart.plusDays(index.toLong())
-            val value = when {
-                date.isAfter(today) -> -1
-                else -> completions.count { it.date == date.toString() }
-            }
-            DayStat(shortName = shortName, value = value)
-        }
-    }
-
     private suspend fun updateGlobalStreak() {
         val streak = habitRepository.calculateAndUpdateGlobalStreak(userId)
         val user = userRepository.getUserById(userId)

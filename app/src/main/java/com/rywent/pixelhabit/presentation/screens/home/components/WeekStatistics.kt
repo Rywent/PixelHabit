@@ -31,6 +31,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,37 +45,16 @@ import androidx.compose.ui.graphics.Color as ComposeColor
 @Composable
 fun WeekStatistics(
     data: List<DayStat>,
-    onWeekClick: () -> Unit,
+    onWeekClick: (() -> Unit)? = null,
     header: String = "Week Statistics",
-    showInfoButton: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
 
-    val animatedHeights = remember {
-        List(7) { Animatable(0f) }
+    val animatedHeights = remember(data.size) {
+        List(data.size) { Animatable(0f) }
     }
 
-    // first
-    LaunchedEffect(Unit) {
-        val maxValue = data.filter { it.value >= 0 }.maxOfOrNull { it.value }?.toFloat() ?: 0f
-
-        coroutineScope {
-            data.forEachIndexed { index, day ->
-                launch {
-                    val targetValue = calculateTargetHeight(day, maxValue)
-
-                    animatedHeights[index].snapTo(0f)
-                    animatedHeights[index].animateTo(
-                        targetValue = targetValue,
-                        animationSpec = tween(800, easing = FastOutSlowInEasing)
-                    )
-                }
-            }
-        }
-    }
-
-    // update
     LaunchedEffect(data) {
         val maxValue = data.filter { it.value >= 0 }.maxOfOrNull { it.value }?.toFloat() ?: 0f
 
@@ -115,10 +97,18 @@ fun WeekStatistics(
             )
             .background(gradientBrush)
     ) {
+        val headerAction = if (onWeekClick == null) Modifier else {
+            Modifier.clickable(
+                role = Role.Button,
+                onClickLabel = "Open statistics",
+                onClick = onWeekClick
+            )
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(scheme.surfaceContainerLow)
+                .then(headerAction)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -129,19 +119,17 @@ fun WeekStatistics(
                 color = scheme.onSurface
             )
 
-            if(showInfoButton)
-            {
+            if (onWeekClick != null) {
                 Box(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(scheme.primaryContainer.copy(alpha = 0.3f))
-                        .clickable(onClick = onWeekClick),
+                        .background(scheme.primaryContainer.copy(alpha = 0.3f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
-                        contentDescription = "Open week details",
+                        contentDescription = null,
                         tint = scheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp)
                     )
@@ -168,7 +156,13 @@ fun WeekStatistics(
 
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).clearAndSetSemantics {
+                            contentDescription = if (isFutureDay) {
+                                "${day.shortName}, upcoming"
+                            } else {
+                                "${day.shortName}, ${day.value} habit completions"
+                            }
+                        }
                     ) {
                         Box(
                             modifier = Modifier

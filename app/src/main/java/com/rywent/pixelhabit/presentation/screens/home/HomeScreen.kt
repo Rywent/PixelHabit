@@ -33,6 +33,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.rywent.pixelhabit.presentation.components.habit.HabitTodayCard
@@ -41,7 +43,6 @@ import com.rywent.pixelhabit.presentation.components.panels.CreateHabitPanel
 import com.rywent.pixelhabit.presentation.components.panels.PostponeBottomSheet
 import com.rywent.pixelhabit.presentation.components.panels.StreakPanel
 import com.rywent.pixelhabit.presentation.navigation.Screen
-import com.rywent.pixelhabit.presentation.screens.about.AboutBottomSheet
 import com.rywent.pixelhabit.presentation.screens.about.AboutScreen
 import com.rywent.pixelhabit.presentation.screens.home.components.AddHabitButton
 import com.rywent.pixelhabit.presentation.screens.home.components.HeaderButtons
@@ -59,6 +60,9 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.refreshToday()
+    }
 
 
     Box(
@@ -205,7 +209,7 @@ fun HomeScreen(
         }
 
         if(uiState.showAboutSheet){
-            AboutScreen({viewModel.onDismissAbout()})
+            AboutScreen(onBackPressed = viewModel::onDismissAbout)
         }
 
         if (uiState.showCreateHabitPanel) {

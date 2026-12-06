@@ -17,7 +17,6 @@ class FocusRepository @Inject constructor(
 ) {
     private val userId = "default_user"
 
-    // ── Sessions ─────────────────────────────────────────────────────────────
 
     suspend fun saveSession(
         habitId: String?,
@@ -49,13 +48,14 @@ class FocusRepository @Inject constructor(
     fun getTodayFocusSeconds(): Flow<Int> =
         sessionDao.getTotalFocusSecondsForDate(userId, LocalDate.now().toString())
 
+    fun observeDailyFocusTime() = sessionDao.observeDailyFocusTime(userId)
+
     fun getTodayCompletedCount(): Flow<Int> =
         sessionDao.getCompletedFocusCountForDate(userId, LocalDate.now().toString())
 
     fun getAvgFocusForHabit(habitId: String): Flow<Float> =
         sessionDao.getAvgFocusSecondsForHabit(userId, habitId)
 
-    // ── Presets ──────────────────────────────────────────────────────────────
 
     fun getPresets(): Flow<List<FocusPresetEntity>> = presetDao.getAll(userId)
 
@@ -67,11 +67,9 @@ class FocusRepository @Inject constructor(
 
     suspend fun ensureDefaultPresets() {
         val existing = presetDao.getAll(userId)
-        // simple one-shot insert if empty – called from ViewModel init
     }
 
     suspend fun seedDefaultPresetsIfEmpty() {
-        // caller checks emptiness
         val defaults = listOf(
             FocusPresetEntity(
                 id = "preset_pomo",

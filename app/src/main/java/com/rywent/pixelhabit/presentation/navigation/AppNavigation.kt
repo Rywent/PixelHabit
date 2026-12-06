@@ -24,7 +24,6 @@ import com.rywent.pixelhabit.presentation.screens.focus.FocusScreen
 import com.rywent.pixelhabit.presentation.screens.habits.HabitsScreen
 import com.rywent.pixelhabit.presentation.screens.journal.JournalScreen
 import androidx.compose.ui.unit.IntOffset
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.rywent.pixelhabit.presentation.screens.home.panels.weekStatistics.WeekStatisticsPanel
 import com.rywent.pixelhabit.presentation.screens.settings.SettingsScreen
 
@@ -264,11 +263,7 @@ fun AppNavigation(
             popEnterTransition = { settingsPopEnterTransition() },
             popExitTransition = { settingsPopExitTransition() }
         ) {
-            WeekStatisticsPanel(
-                navController = navController,
-                paddingValues = paddingValues,
-                viewModel = hiltViewModel()
-            )
+            WeekStatisticsPanel(navController)
         }
 
 
