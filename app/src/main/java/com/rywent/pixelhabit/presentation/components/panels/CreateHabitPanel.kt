@@ -58,10 +58,11 @@ fun HabitFormPanel(
     onDismiss: () -> Unit,
     lifestyles: List<LifestyleData>,
     onSave: (HabitData) -> Unit,
-    editingHabit: HabitData? = null
+    editingHabit: HabitData? = null,
+    initialLifestyleId: String? = null
 ) {
     val isEditing = editingHabit != null
-    val defaultCategory = lifestyles.firstOrNull { it.id == editingHabit?.lifestyleId }
+    val defaultCategory = lifestyles.firstOrNull { it.id == (editingHabit?.lifestyleId ?: initialLifestyleId) }
         ?: lifestyles.firstOrNull()
         ?: LifestyleData(
             id = "", name = "Other", description = "", icon = Icons.Default.Favorite,
@@ -291,7 +292,8 @@ fun HabitFormPanel(
                                 weeklyDone = editingHabit?.weeklyDone ?: 0,
                                 weeklyGoal = weeklyGoal,
                                 currentStreak = editingHabit?.currentStreak ?: 0,
-                                bestStreak = editingHabit?.bestStreak ?: 0
+                                bestStreak = editingHabit?.bestStreak ?: 0,
+                                createdAt = editingHabit?.createdAt ?: System.currentTimeMillis()
                             )
                             onSave(habit)
                             onDismiss()
@@ -388,12 +390,13 @@ fun HabitFormPanel(
 fun CreateHabitPanel(
     onDismiss: () -> Unit,
     lifestyles: List<LifestyleData>,
-    onHabitCreated: (HabitData) -> Unit
+    onHabitCreated: (HabitData) -> Unit,
+    initialLifestyleId: String? = null
 ) {
     HabitFormPanel(
         onDismiss = onDismiss,
         lifestyles = lifestyles,
         onSave = onHabitCreated,
-        editingHabit = null
+        initialLifestyleId = initialLifestyleId
     )
 }

@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -88,6 +89,18 @@ private fun mainRootExitTransition(
     null -> fadeOut(animationSpec = MAIN_ROOT_FADE_SPEC)
 }
 
+private fun NavGraphBuilder.mainTab(route: String, content: @Composable () -> Unit) {
+    composable(
+        route = route,
+        enterTransition = { mainRootEnterTransition(initialState.destination.route, targetState.destination.route) },
+        exitTransition = { mainRootExitTransition(initialState.destination.route, targetState.destination.route) },
+        popEnterTransition = { mainRootEnterTransition(initialState.destination.route, targetState.destination.route) },
+        popExitTransition = { mainRootExitTransition(initialState.destination.route, targetState.destination.route) }
+    ) {
+        content()
+    }
+}
+
 private const val SETTINGS_TRANSITION_DURATION = 450
 
 private val EmphasizedEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
@@ -146,69 +159,15 @@ fun AppNavigation(
         startDestination = Screen.Home.route,
         modifier = Modifier.padding(paddingValues)
     ) {
-        composable(
-            route = Screen.Home.route,
-            enterTransition = {
-                mainRootEnterTransition(
-                    fromRoute = initialState.destination.route,
-                    toRoute = targetState.destination.route
-                )
-            },
-            exitTransition = {
-                mainRootExitTransition(
-                    fromRoute = initialState.destination.route,
-                    toRoute = targetState.destination.route
-                )
-            },
-            popEnterTransition = {
-                mainRootEnterTransition(
-                    fromRoute = initialState.destination.route,
-                    toRoute = targetState.destination.route
-                )
-            },
-            popExitTransition = {
-                mainRootExitTransition(
-                    fromRoute = initialState.destination.route,
-                    toRoute = targetState.destination.route
-                )
-            }
-        ) {
+        mainTab(Screen.Home.route) {
             HomeScreen(navController, paddingValues)
         }
 
-        composable(
-            route = Screen.Focus.route
-        ) {
+        mainTab(Screen.Focus.route) {
             FocusScreen(navController, paddingValues)
         }
 
-        composable(
-            route = Screen.Habits.route,
-            enterTransition = {
-                mainRootEnterTransition(
-                    fromRoute = initialState.destination.route,
-                    toRoute = targetState.destination.route
-                )
-            },
-            exitTransition = {
-                mainRootExitTransition(
-                    fromRoute = initialState.destination.route,
-                    toRoute = targetState.destination.route
-                )
-            },
-            popEnterTransition = {
-                mainRootEnterTransition(
-                    fromRoute = initialState.destination.route,
-                    toRoute = targetState.destination.route
-                )
-            },
-            popExitTransition = {
-                mainRootExitTransition(
-                    fromRoute = initialState.destination.route,
-                    toRoute = targetState.destination.route
-                )
-            }
-        ) {
+        mainTab(Screen.Habits.route) {
             HabitsScreen(navController, paddingValues)
         }
 

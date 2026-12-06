@@ -30,7 +30,7 @@ import com.rywent.pixelhabit.data.local.entity.UserEntity
         FocusSessionEntity::class,
         FocusPresetEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -48,7 +48,7 @@ abstract class AppDatabase : RoomDatabase() {
     companion object {
         fun builder(context: Context): Builder<AppDatabase> =
             Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "pixelhabit_db")
-                .addMigrations(Migration1To2, Migration2To3)
+                .addMigrations(Migration1To2, Migration2To3, Migration3To4)
 
         @Volatile
         private var INSTANCE: AppDatabase? = null

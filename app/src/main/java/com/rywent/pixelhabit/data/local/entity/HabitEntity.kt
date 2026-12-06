@@ -51,5 +51,6 @@ data class HabitEntity(
 
     // foreign keys
     val userId: String,
-    val lifestyleId: String? = null
+    val lifestyleId: String? = null,
+    val scheduleHistory: String? = null
 )

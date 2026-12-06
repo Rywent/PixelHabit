@@ -6,6 +6,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -86,25 +88,33 @@ fun LifestyleCard(
                         )
                     }
 
-                    if (lifestyle.category.isNotEmpty()) {
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = lifestyle.iconColor.copy(alpha = 0.1f)
-                        ) {
-                            Text(
-                                text = lifestyle.category,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = lifestyle.iconColor,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                    Box(modifier = Modifier.weight(1f).padding(horizontal = 6.dp)) {
+                        if (lifestyle.category.isNotEmpty()) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = lifestyle.iconColor.copy(alpha = 0.1f)
+                            ) {
+                                Text(
+                                    text = lifestyle.category,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = lifestyle.iconColor,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
 
-                    Spacer(modifier = Modifier.weight(1f))
+                    if (lifestyle.isPinned) {
+                        Icon(
+                            Icons.Default.PushPin,
+                            contentDescription = "Pinned",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -124,7 +134,7 @@ fun LifestyleCard(
                         text = lifestyle.description,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 4,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         lineHeight = 18.sp
                     )
@@ -132,13 +142,11 @@ fun LifestyleCard(
 
                 Spacer(modifier = Modifier.weight(1f))
 
-                if (lifestyle.createdDate.isNotEmpty()) {
-                    Text(
-                        text = lifestyle.createdDate,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                    )
-                }
+                Text(
+                    text = if (lifestyle.habitCount == 1) "1 habit" else "${lifestyle.habitCount} habits",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -154,5 +162,7 @@ data class LifestyleData(
     val category: String = "",
     val createdDate: String = "",
     val isActive: Boolean = true,
-    val habitCount: Int = 0
+    val habitCount: Int = 0,
+    val createdAt: Long = 0,
+    val isPinned: Boolean = false
 )

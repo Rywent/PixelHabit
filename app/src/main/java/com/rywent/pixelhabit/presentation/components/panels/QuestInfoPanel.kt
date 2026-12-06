@@ -43,7 +43,10 @@ fun QuestInfoPanel(
     onDismiss: () -> Unit,
     onEdit: (QuestData) -> Unit,
     onIncrement: (String) -> Unit,
-    onDelete: (QuestData) -> Unit
+    onDelete: (QuestData) -> Unit,
+    onRunAgain: (QuestData) -> Unit,
+    isCheckingIn: Boolean,
+    checkInFailed: Boolean
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -51,8 +54,7 @@ fun QuestInfoPanel(
     val scope = rememberCoroutineScope()
 
     val status = quest.statusOn(today)
-    val alreadyCheckedInToday = quest.lastCompletionDate
-        ?.let { !today.isAfter(QuestUtils.parseSavedDate(it)) } == true
+    val alreadyCheckedInToday = quest.checkedInOn(today)
 
     val dateFormatter = DateTimeFormatter.ofPattern("d MMM yyyy")
     val startLocalDate = remember(quest.startDate) {
@@ -227,7 +229,7 @@ fun QuestInfoPanel(
             if (!quest.isCompleted && !quest.isFailed) {
                 Button(
                     onClick = { onIncrement(quest.id) },
-                    enabled = !alreadyCheckedInToday && !today.isBefore(startLocalDate),
+                    enabled = !alreadyCheckedInToday && !today.isBefore(startLocalDate) && !isCheckingIn,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp),
@@ -249,12 +251,27 @@ fun QuestInfoPanel(
                         text = when {
                             today.isBefore(startLocalDate) -> "Starts ${startLocalDate.format(dateFormatter)}"
                             alreadyCheckedInToday -> "Done for today"
+                            isCheckingIn -> "Checking in…"
                             else -> "Check in for today"
                         },
                         fontWeight = FontWeight.SemiBold
                     )
                 }
 
+                if (checkInFailed) {
+                    Text(
+                        "Couldn’t check in. Try again.",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(24.dp))
+            } else {
+                FilledTonalButton(
+                    onClick = { onRunAgain(quest) },
+                    modifier = Modifier.fillMaxWidth().height(52.dp)
+                ) { Text("Run again") }
                 Spacer(modifier = Modifier.height(24.dp))
             }
 

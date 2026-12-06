@@ -1,5 +1,6 @@
 package com.rywent.pixelhabit.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.PrimaryKey
@@ -28,5 +29,7 @@ data class LifestyleEntity(
     val isActive: Boolean,
 
     // foreign keys
-    val userId: String
+    val userId: String,
+    @ColumnInfo(defaultValue = "0")
+    val isPinned: Boolean = false
 )

@@ -62,6 +62,15 @@ interface HabitCompletionDao {
     suspend fun getAllCompletions(): List<HabitCompletionEntity>
 
     @Query("""
+        SELECT completion.*
+        FROM habit_completions AS completion
+        JOIN habits AS habit ON habit.id = completion.habitId
+        WHERE habit.userId = :userId AND completion.date <= :today
+            AND (completion.completed = 1 OR completion.isPostponed = 1)
+    """)
+    suspend fun getStreakCompletions(userId: String, today: String): List<HabitCompletionEntity>
+
+    @Query("""
         SELECT completion.date, COUNT(*) AS count
         FROM habit_completions AS completion
         JOIN habits AS habit ON habit.id = completion.habitId

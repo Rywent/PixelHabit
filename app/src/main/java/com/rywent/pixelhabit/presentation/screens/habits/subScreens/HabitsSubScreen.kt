@@ -22,9 +22,6 @@ import com.rywent.pixelhabit.presentation.screens.habits.components.FilterButton
 import com.rywent.pixelhabit.presentation.screens.habits.components.HabitsFilter
 import com.rywent.pixelhabit.presentation.screens.habits.components.NoHabits
 import com.rywent.pixelhabit.presentation.screens.habits.components.StatisticsSection
-import java.time.LocalDate
-import java.time.format.TextStyle
-import java.util.Locale
 
 @Composable
 fun HabitsSubScreen(
@@ -152,21 +149,11 @@ private fun filterHabits(
 ): List<HabitData> {
     if (filter.isAllActive) return habits
 
-    val today = LocalDate.now()
-    val todayDayOfWeek = today.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.US)
-
     return habits.filter { habit ->
         var matches = true
 
         if (filter.isTodayActive) {
-            val isTodayScheduled = habit.customDays?.contains(todayDayOfWeek) == true ||
-                    when (habit.frequency) {
-                        "Every day" -> true
-                        "Weekdays" -> todayDayOfWeek in listOf("Mon", "Tue", "Wed", "Thu", "Fri")
-                        "Weekends" -> todayDayOfWeek in listOf("Sat", "Sun")
-                        else -> false
-                    }
-            matches = true && isTodayScheduled
+            matches = habit.isScheduledToday
         }
 
         if (filter.isCompletedActive) {

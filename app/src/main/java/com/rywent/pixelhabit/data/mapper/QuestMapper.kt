@@ -23,7 +23,8 @@ fun QuestEntity.toQuestData(): QuestData {
         isFailed = isFailed,
         lastCompletionDate = lastCompletionDate,
         skippedDays = skippedDays,
-        checkInDates = QuestUtils.parseCheckInDates(checkInDates)
+        checkInDates = QuestUtils.parseCheckInDates(checkInDates),
+        createdAt = createdAt
     )
 }
 

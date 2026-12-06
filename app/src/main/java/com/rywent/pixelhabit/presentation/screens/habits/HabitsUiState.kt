@@ -4,7 +4,9 @@ import com.rywent.pixelhabit.data.local.entity.HabitCompletionEntity
 import com.rywent.pixelhabit.presentation.components.habit.HabitData
 import com.rywent.pixelhabit.presentation.screens.habits.components.HabitsFilter
 import com.rywent.pixelhabit.presentation.screens.habits.components.LifestyleData
+import com.rywent.pixelhabit.presentation.screens.habits.components.LifestyleSort
 import com.rywent.pixelhabit.presentation.screens.habits.components.QuestData
+import com.rywent.pixelhabit.presentation.screens.habits.components.QuestSort
 import java.time.LocalDate
 
 
@@ -27,6 +29,7 @@ data class HabitsUIState(
     val allHabits: List<HabitData> = emptyList(),
     val lifestyles: List<LifestyleData> = emptyList(),
     val quests: List<QuestData> = emptyList(),
+    val questsLoaded: Boolean = false,
     val questDate: LocalDate = LocalDate.now(),
 
     val selectedHabit: HabitData? = null,
@@ -38,15 +41,17 @@ data class HabitsUIState(
 
     val selectedLifestyle: LifestyleData? = null,
     val editingLifestyle: LifestyleData? = null,
-
-    val totalLifestyleHabitCount: Int = 0,
-    val lifestyleHabitsCompletedToday: Int = 0,
-    val lifestyleWeeklyActivity: Int = 0,
-    val lifestyleMonthlyGoal: Int = 0,
-    val lifestyleMonthlyProgress: Int = 0,
+    val lifestyleSort: LifestyleSort = LifestyleSort.Name,
+    val newHabitLifestyleId: String? = null,
+    val isMovingLifestyleHabits: Boolean = false,
+    val lifestyleError: String? = null,
 
     val selectedQuest: QuestData? = null,
     val editingQuest: QuestData? = null,
+    val questTemplate: QuestData? = null,
+    val questSort: QuestSort = QuestSort.Schedule,
+    val checkingInQuestIds: Set<String> = emptySet(),
+    val questCheckInErrors: Set<String> = emptySet(),
     val isSavingQuest: Boolean = false,
     val questSaveError: String? = null,
 

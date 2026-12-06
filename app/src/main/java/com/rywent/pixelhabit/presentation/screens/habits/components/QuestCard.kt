@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -22,8 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -39,11 +38,15 @@ fun QuestCard(
     quest: QuestData,
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
-    today: LocalDate = LocalDate.now()
+    today: LocalDate = LocalDate.now(),
+    onCheckIn: (() -> Unit)? = null,
+    isCheckingIn: Boolean = false,
+    checkInFailed: Boolean = false
 ) {
     val haptic = LocalHapticFeedback.current
     val scheme = MaterialTheme.colorScheme
     val status = quest.statusOn(today)
+    val checkedIn = quest.checkedInOn(today)
     val color = if (status == QuestStatus.Failed) scheme.error else quest.iconColor
     val start = QuestUtils.parseSavedDate(quest.startDate)
     val end = QuestUtils.parseSavedDate(quest.endDate)
@@ -83,6 +86,11 @@ fun QuestCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    Text(
+                        text = if (quest.failureMode == FailureMode.FAIL) "Strict" else "Flexible",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = scheme.onSurfaceVariant
+                    )
                     if (quest.description.isNotBlank()) {
                         Text(
                             text = quest.description,
@@ -108,7 +116,11 @@ fun QuestCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "${quest.completedDays}/${quest.totalDays} days",
+                    text = if (status == QuestStatus.Upcoming) {
+                        "${quest.totalDays} check-ins"
+                    } else {
+                        "${quest.completedDays} of ${quest.totalDays} check-ins"
+                    },
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold
@@ -117,54 +129,38 @@ fun QuestCard(
                     text = when (status) {
                         QuestStatus.Upcoming -> "Starts ${start.format(dates)}"
                         QuestStatus.Active -> {
-                            if (quest.checkInDates.contains(today) ||
-                                quest.lastCompletionDate?.let(QuestUtils::parseSavedDate) == today
-                            ) "Checked in today" else "Ends ${end.format(dates)}"
+                            if (checkedIn) "Checked in today"
+                            else "Ends ${end.format(dates)}"
                         }
-                        QuestStatus.Completed -> "Finished"
-                        QuestStatus.Failed -> "Day missed"
+                        QuestStatus.Completed -> if (checkedIn) "Finished today" else {
+                            val finished = quest.lastCompletionDate?.let(QuestUtils::parseSavedDate) ?: end
+                            "Finished ${finished.format(dates)}"
+                        }
+                        QuestStatus.Failed -> "Missed a day"
                     },
                     style = MaterialTheme.typography.labelMedium,
                     color = if (status == QuestStatus.Failed) color else scheme.onSurfaceVariant
                 )
             }
+
+            if (onCheckIn != null && status == QuestStatus.Active && !checkedIn) {
+                FilledTonalButton(
+                    onClick = onCheckIn,
+                    enabled = !isCheckingIn,
+                    modifier = Modifier.align(Alignment.End)
+                ) {
+                    Text(
+                        text = when {
+                            isCheckingIn -> "Checking in…"
+                            quest.daysLeft == 1 -> "Finish quest"
+                            else -> "Check in"
+                        }
+                    )
+                }
+                if (checkInFailed) {
+                    Text("Couldn’t check in. Try again.", color = scheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
         }
-    }
-}
-
-enum class QuestStatus(val label: String) {
-    Active("In progress"),
-    Upcoming("Upcoming"),
-    Completed("Completed"),
-    Failed("Failed")
-}
-
-data class QuestData(
-    val id: String,
-    val name: String,
-    val description: String = "",
-    val icon: ImageVector,
-    val iconColor: Color,
-    val totalDays: Int,
-    val currentDay: Int,
-    val daysLeft: Int,
-    val failureMode: FailureMode = FailureMode.SHIFT,
-    val isFailed: Boolean = false,
-    val lastCompletionDate: String? = null,
-    val skippedDays: Int = 0,
-    val startDate: String,
-    val endDate: String,
-    val isCompleted: Boolean,
-    val completionPercent: Float,
-    val checkInDates: Set<LocalDate> = emptySet()
-) {
-    val completedDays: Int
-        get() = if (isCompleted) totalDays else (totalDays - daysLeft).coerceIn(0, totalDays)
-
-    fun statusOn(today: LocalDate): QuestStatus = when {
-        isCompleted -> QuestStatus.Completed
-        isFailed -> QuestStatus.Failed
-        today.isBefore(QuestUtils.parseSavedDate(startDate)) -> QuestStatus.Upcoming
-        else -> QuestStatus.Active
     }
 }

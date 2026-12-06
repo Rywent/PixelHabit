@@ -65,16 +65,6 @@ class UserRepository(
         )
     }
 
-    suspend fun updateStreak(userId: String, streak: Int, bestStreak: Int) {
-        val currentBest = userDao.getUserById(userId)?.bestStreak ?: 0
-        userDao.updateStreak(
-            userId = userId,
-            streak = streak,
-            bestStreak = maxOf(streak, currentBest),
-            updatedAt = System.currentTimeMillis()
-        )
-    }
-
     suspend fun deleteUser(userId: String) {
         userDao.deleteUser(userId)
     }

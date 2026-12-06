@@ -44,10 +44,11 @@ class QuestRepository(
         questDao.deleteQuest(questId)
     }
 
-    suspend fun incrementQuestProgress(questId: String) {
+    suspend fun incrementQuestProgress(questId: String, date: LocalDate = LocalDate.now()) {
         database.withTransaction {
+            if (date != LocalDate.now()) return@withTransaction
             val quest = questDao.getQuestById(questId) ?: return@withTransaction
-            val updated = QuestUtils.checkIn(quest, LocalDate.now(), System.currentTimeMillis())
+            val updated = QuestUtils.checkIn(quest, date, System.currentTimeMillis())
             if (updated != quest) questDao.updateQuest(updated)
         }
     }

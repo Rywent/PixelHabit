@@ -96,6 +96,7 @@ class BackupManager(
                 put("category", ls.category)
                 put("createdDate", ls.createdDate)
                 put("isActive", ls.isActive)
+                put("isPinned", ls.isPinned)
                 put("userId", ls.userId)
             }
         })
@@ -117,6 +118,7 @@ class BackupManager(
                 put("specificTime", habit.specificTime)
                 put("lifestyleName", habit.lifestyleName)
                 put("customDays", habit.customDays)
+                put("scheduleHistory", habit.scheduleHistory)
                 put("weeklyProgress", habit.weeklyProgress)
                 put("weeklyDone", habit.weeklyDone)
                 put("weeklyGoal", habit.weeklyGoal)
@@ -236,7 +238,8 @@ class BackupManager(
                 category = obj.getString("category"),
                 createdDate = obj.optLong("createdDate"),
                 isActive = obj.optBoolean("isActive", true),
-                userId = obj.getString("userId")
+                userId = obj.getString("userId"),
+                isPinned = obj.optBoolean("isPinned")
             )
         }
 
@@ -263,7 +266,8 @@ class BackupManager(
                 createdAt = obj.optLong("createdAt"),
                 updatedAt = obj.optLong("updatedAt"),
                 userId = obj.getString("userId"),
-                lifestyleId = obj.nullableString("lifestyleId")?.ifBlank { null }
+                lifestyleId = obj.nullableString("lifestyleId")?.ifBlank { null },
+                scheduleHistory = obj.nullableString("scheduleHistory")?.ifBlank { null }
             )
         }
 

@@ -13,13 +13,16 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.rywent.pixelhabit.data.local.AppDatabase
 import com.rywent.pixelhabit.data.local.Migration1To2
 import com.rywent.pixelhabit.data.local.Migration2To3
+import com.rywent.pixelhabit.data.local.Migration3To4
 import com.rywent.pixelhabit.data.local.entity.FocusSessionEntity
 import com.rywent.pixelhabit.data.local.entity.HabitCompletionEntity
 import com.rywent.pixelhabit.data.local.entity.HabitEntity
+import com.rywent.pixelhabit.data.local.entity.LifestyleEntity
 import com.rywent.pixelhabit.data.local.entity.QuestEntity
 import com.rywent.pixelhabit.data.local.entity.UserEntity
 import com.rywent.pixelhabit.data.repository.FocusRepository
 import com.rywent.pixelhabit.data.repository.HabitRepository
+import com.rywent.pixelhabit.data.repository.LifestyleRepository
 import com.rywent.pixelhabit.data.repository.QuestRepository
 import com.rywent.pixelhabit.data.utils.BackupManager
 import com.rywent.pixelhabit.data.utils.isScheduledDay
@@ -59,9 +62,9 @@ class StorageReleaseTest {
                 database.openHelper.writableDatabase.version = 1
             }
             Room.databaseBuilder(context, AppDatabase::class.java, name)
-                .addMigrations(Migration1To2, Migration2To3)
+                .addMigrations(Migration1To2, Migration2To3, Migration3To4)
                 .build().useDatabase { database ->
-                    assertEquals(3, database.openHelper.writableDatabase.version)
+                    assertEquals(4, database.openHelper.writableDatabase.version)
                     assertEquals(session, database.focusSessionDao().getAll(profile.id).first().single())
                 }
         } finally {
@@ -121,9 +124,9 @@ class StorageReleaseTest {
                 sqlite.version = 1
             }
             Room.databaseBuilder(context, AppDatabase::class.java, name)
-                .addMigrations(Migration1To2, Migration2To3)
+                .addMigrations(Migration1To2, Migration2To3, Migration3To4)
                 .build().useDatabase { database ->
-                    assertEquals(3, database.openHelper.writableDatabase.version)
+                    assertEquals(4, database.openHelper.writableDatabase.version)
                     assertEquals(habit, database.habitDao().getHabitById(habit.id))
                     val retainedMark = database.habitCompletionDao().getAllCompletions().single()
                     assertEquals("latest", retainedMark.id)
@@ -194,13 +197,14 @@ class StorageReleaseTest {
                 sqlite.version = 1
             }
             Room.databaseBuilder(context, AppDatabase::class.java, name)
-                .addMigrations(Migration1To2, Migration2To3)
+                .addMigrations(Migration1To2, Migration2To3, Migration3To4)
                 .build().useDatabase { database ->
                     val retained = checkNotNull(database.habitDao().getHabitById("habit"))
                     assertEquals("Read", retained.name)
                     assertEquals(1, retained.weeklyDone)
                     assertTrue(isScheduledDay(retained, LocalDate.of(2026, 12, 1)))
                     assertFalse(isScheduledDay(retained, LocalDate.of(2026, 12, 5)))
+                    assertNull(retained.scheduleHistory)
                     assertTrue(database.habitCompletionDao().getAllCompletions().single().completed)
                     assertTrue(database.questDao().getAllQuestsOnce(profile.id).isEmpty())
                 }
@@ -213,7 +217,12 @@ class StorageReleaseTest {
     fun backupRestoresPostponementQuestRulesFocusAndSettings() = runBlocking {
         Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build().useDatabase { source ->
             source.userDao().insertUser(profile)
-            source.habitDao().insertHabit(habit)
+            val lifestyle = LifestyleEntity(
+                id = "reading", name = "Reading", description = "", iconPath = "book", iconColorArgb = 0,
+                category = "Learning", isActive = true, userId = profile.id, isPinned = true
+            )
+            source.lifestyleDao().insertLifestyle(lifestyle)
+            source.habitDao().insertHabit(habit.copy(scheduleHistory = "2026-12-01=Mon,Tue"))
             source.habitCompletionDao().upsertCompletion(postponed)
             source.questDao().insertQuest(quest)
             source.focusSessionDao().insert(session)
@@ -224,6 +233,7 @@ class StorageReleaseTest {
                 val manager = BackupManager(context, destination)
                 assertTrue(manager.restore(manager.parseBackup(json)).success)
                 assertEquals(profile, destination.userDao().getUserById(profile.id))
+                assertEquals(lifestyle, destination.lifestyleDao().getLifestyleById(lifestyle.id))
                 assertEquals(postponed, destination.habitCompletionDao().getAllCompletions().single())
                 assertEquals(quest, destination.questDao().getQuestById(quest.id))
                 assertEquals(session, destination.focusSessionDao().getAll(profile.id).first().single())
@@ -232,7 +242,7 @@ class StorageReleaseTest {
                 assertTrue(runCatching {
                     manager.parseBackup("""{"version":4,"users":[{"id":"default_user","name":"Test"}]}""")
                 }.isFailure)
-                assertNotNull(destination.habitDao().getHabitById(habit.id))
+                assertEquals("2026-12-01=Mon,Tue", destination.habitDao().getHabitById(habit.id)?.scheduleHistory)
             }
         }
     }
@@ -353,6 +363,39 @@ class StorageReleaseTest {
             assertFalse(mark.isPostponed)
             assertNull(mark.postponeReason)
             assertEquals(1, database.habitDao().getHabitById(habit.id)?.weeklyDone)
+        }
+    }
+
+    @Test
+    fun movingAndRenamingALifestyleKeepsHabitHistory() = runBlocking {
+        Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build().useDatabase { database ->
+            database.userDao().insertUser(profile)
+            val storedHabit = habit.copy(currentStreak = 40, bestStreak = 42, scheduleHistory = "2026-12-01=Mon,Tue")
+            database.habitDao().insertHabit(storedHabit)
+            database.habitCompletionDao().upsertCompletion(postponed)
+            val lifestyle = LifestyleEntity(
+                id = "reading", name = "Reading", description = "", iconPath = "book", iconColorArgb = 0,
+                category = "Learning", isActive = true, userId = profile.id
+            )
+            val repository = LifestyleRepository(database)
+            repository.insertLifestyle(lifestyle)
+            repository.moveHabits(profile.id, lifestyle.id, listOf(habit.id))
+            repository.setPinned(profile.id, lifestyle.id, true)
+            repository.updateLifestyle(lifestyle.copy(name = "Books", createdDate = 1))
+
+            val assigned = checkNotNull(database.habitDao().getHabitById(habit.id))
+            assertEquals(
+                storedHabit.copy(lifestyleId = lifestyle.id, lifestyleName = "Books", lifestyleIconPath = "book", lifestyleColorArgb = 0),
+                assigned
+            )
+            val updated = checkNotNull(database.lifestyleDao().getLifestyleById(lifestyle.id))
+            assertEquals(lifestyle.copy(name = "Books", isPinned = true), updated)
+            assertEquals(postponed, database.habitCompletionDao().getAllCompletions().single())
+
+            val fallback = lifestyle.copy(id = "default_other", name = "Other")
+            repository.deleteLifestyle(lifestyle.id, fallback)
+            assertEquals(fallback.id, database.habitDao().getHabitById(habit.id)?.lifestyleId)
+            assertEquals(postponed, database.habitCompletionDao().getAllCompletions().single())
         }
     }
 

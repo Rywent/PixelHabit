@@ -12,7 +12,9 @@ fun LifestyleEntity.toLifestyleData(): LifestyleData {
         iconColor = iconColorArgb.toStoredColor(),
         category = category,
         createdDate = createdDate.toFormattedDate(),
-        isActive = isActive
+        isActive = isActive,
+        createdAt = createdDate,
+        isPinned = isPinned
     )
 }
 

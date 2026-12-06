@@ -17,8 +17,12 @@ interface UserDao {
     @Query("select * from users")
     fun getAllUsers(): Flow<List<UserEntity>>
 
-    @Query("update users set currentStreak = :streak, bestStreak = :bestStreak, updatedAt = :updatedAt where id = :userId")
-    suspend fun updateStreak(userId: String, streak: Int, bestStreak: Int, updatedAt: Long)
+    @Query("""
+        UPDATE users
+        SET currentStreak = :streak, bestStreak = MAX(bestStreak, :streak), updatedAt = :updatedAt
+        WHERE id = :userId AND (currentStreak != :streak OR bestStreak < :streak)
+    """)
+    suspend fun updateStreak(userId: String, streak: Int, updatedAt: Long)
 
     @Query("select currentStreak from users where id = :userId")
     fun getStreakFlow(userId: String): Flow<Int?>

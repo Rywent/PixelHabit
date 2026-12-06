@@ -32,6 +32,21 @@ interface HabitDao {
     suspend fun getHabitsByLifestyleIdOnce(lifestyleId: String, userId: String): List<HabitEntity>
 
     @Query("""
+        UPDATE habits
+        SET lifestyleId = :lifestyleId, lifestyleName = :name,
+            lifestyleIconPath = :iconPath, lifestyleColorArgb = :colorArgb
+        WHERE userId = :userId AND id IN (:habitIds)
+    """)
+    suspend fun assignLifestyle(
+        userId: String,
+        habitIds: List<String>,
+        lifestyleId: String,
+        name: String,
+        iconPath: String,
+        colorArgb: Long
+    )
+
+    @Query("""
         select h.*, 
                coalesce(c.completed, 0) as isCompleted,
                c.completedAt,

@@ -16,6 +16,9 @@ interface LifestyleDao {
     @Query("select * from lifestyles where id = :lifestyleId")
     suspend fun getLifestyleById(lifestyleId: String) : LifestyleEntity?
 
+    @Query("UPDATE lifestyles SET isPinned = :pinned WHERE id = :id AND userId = :userId")
+    suspend fun updatePin(id: String, userId: String, pinned: Boolean)
+
     @Query("select * from lifestyles where userId =:userId")
     fun getLifestylesByUserId(userId: String) : Flow<List<LifestyleEntity>>
 

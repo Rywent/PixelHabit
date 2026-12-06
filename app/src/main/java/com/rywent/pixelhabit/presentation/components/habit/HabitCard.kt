@@ -236,4 +236,5 @@ data class HabitData(
     val lifestyleId: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
+    val isScheduledToday: Boolean = false
 )

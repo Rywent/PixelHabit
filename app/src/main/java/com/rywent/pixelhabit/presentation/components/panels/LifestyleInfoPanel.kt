@@ -1,401 +1,217 @@
 package com.rywent.pixelhabit.presentation.components.panels
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.*
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.rywent.pixelhabit.presentation.components.customElements.CustomCircularProgress
+import com.rywent.pixelhabit.presentation.components.habit.HabitData
 import com.rywent.pixelhabit.presentation.screens.habits.components.LifestyleData
-import com.rywent.pixelhabit.presentation.screens.habits.infoPanels.lifestyles.HabitOverviewCard
-import com.rywent.pixelhabit.presentation.screens.habits.infoPanels.lifestyles.InfoRow
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LifestyleInfoPanel(
     lifestyle: LifestyleData,
+    habits: List<HabitData>,
+    otherHabits: List<HabitData>,
+    isMoving: Boolean,
+    moveError: String?,
     onDismiss: () -> Unit,
-    onEdit: (LifestyleData) -> Unit = {},
-    onDelete: (LifestyleData) -> Unit = {},
-    totalHabitsCount: Int = 0,
-    completedHabitsToday: Int = 0,
-    weeklyActivity: Int = 0,
-    monthlyGoal: Int = 0,
-    monthlyProgress: Int = 0
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onTogglePin: () -> Unit,
+    onAddHabit: () -> Unit,
+    onOpenHabit: (String) -> Unit,
+    onMoveHabits: (List<String>) -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var showDeleteDialog by remember { mutableStateOf(false) }
-    var confirmText by remember { mutableStateOf("") }
-    val scope = rememberCoroutineScope()
+    var showDeleteDialog by remember(lifestyle.id) { mutableStateOf(false) }
+    var choosingHabits by remember(lifestyle.id) { mutableStateOf(false) }
+    var selectedIds by remember(lifestyle.id) { mutableStateOf(emptySet<String>()) }
+    val availableIds = remember(otherHabits) { otherHabits.mapTo(mutableSetOf()) { it.id } }
+    val pendingIds = selectedIds.intersect(availableIds)
+    val scheme = MaterialTheme.colorScheme
 
-    val actualMonthlyGoal = if (monthlyGoal <= 0) {
-        1
-    } else {
-        monthlyGoal
+    LaunchedEffect(pendingIds, isMoving, moveError) {
+        if (selectedIds.isNotEmpty() && pendingIds.isEmpty() && !isMoving && moveError == null) {
+            choosingHabits = false
+            selectedIds = emptySet()
+        }
     }
-
-    val actualMonthlyProgress = if (monthlyGoal <= 0) {
-        monthlyProgress
-    } else {
-        monthlyProgress.coerceAtMost(monthlyGoal)
-    }
-
-    BackHandler(onBack = onDismiss)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = scheme.surfaceContainerLow,
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Default.Close, contentDescription = "Close")
-                }
-            }
-
-            Surface(
-                modifier = Modifier.size(100.dp),
-                shape = CircleShape,
-                color = lifestyle.iconColor.copy(alpha = 0.15f),
-                shadowElevation = 0.dp
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = lifestyle.icon,
-                        contentDescription = null,
-                        tint = lifestyle.iconColor,
-                        modifier = Modifier.size(48.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = lifestyle.name,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
-                    letterSpacing = (-0.5).sp
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                if (lifestyle.category.isNotEmpty()) {
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = lifestyle.iconColor.copy(alpha = 0.12f),
-                        border = BorderStroke(1.dp, lifestyle.iconColor.copy(alpha = 0.3f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Style,
-                                contentDescription = null,
-                                tint = lifestyle.iconColor,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = lifestyle.category,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = lifestyle.iconColor
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            if (lifestyle.description.isNotEmpty()) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Description,
-                            contentDescription = null,
-                            tint = lifestyle.iconColor,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Text(
-                            text = lifestyle.description,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(24.dp))
-            }
-
-            Text(
-                text = "Lifestyle Dashboard",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min),
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Card(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                    ),
+                Surface(
+                    modifier = Modifier.size(56.dp),
+                    shape = CircleShape,
+                    color = lifestyle.iconColor.copy(alpha = 0.15f)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(vertical = 20.dp, horizontal = 12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "Monthly Goal",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        CustomCircularProgress(
-                            progress = actualMonthlyProgress.toFloat() / actualMonthlyGoal,
-                            size = 100.dp,
-                            strokeWidth = 8.dp,
-                            trackColor = lifestyle.iconColor.copy(alpha = 0.2f),
-                            progressColor = lifestyle.iconColor,
-                            centerTextColor = MaterialTheme.colorScheme.onSurface
-                        )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(lifestyle.icon, null, tint = lifestyle.iconColor, modifier = Modifier.size(28.dp))
+                    }
+                }
+                Text(
+                    text = lifestyle.name,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.headlineSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                IconButton(onClick = onTogglePin) {
+                    Icon(
+                        imageVector = if (lifestyle.isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                        contentDescription = if (lifestyle.isPinned) "Unpin lifestyle" else "Pin lifestyle",
+                        tint = if (lifestyle.isPinned) scheme.primary else scheme.onSurfaceVariant
+                    )
+                }
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Default.Close, "Close")
+                }
+            }
 
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            if (monthlyGoal > 0) {
-                                Text(
-                                    text = "$actualMonthlyProgress / $actualMonthlyGoal",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = lifestyle.iconColor
-                                )
-                                Text(
-                                    text = "completions",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            } else {
-                                Text(
-                                    text = actualMonthlyProgress.toString(),
-                                    fontSize = 20.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = lifestyle.iconColor
-                                )
-                                Text(
-                                    text = "total completions",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+            if (lifestyle.description.isNotBlank()) {
+                Text(lifestyle.description, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onAddHabit, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Add habit")
+                }
+                if (otherHabits.isNotEmpty() && !choosingHabits) {
+                    FilledTonalButton(
+                        onClick = { choosingHabits = true },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Move habits") }
+                }
+            }
+
+            if (choosingHabits && otherHabits.isNotEmpty()) {
+                Text("Move habits here", style = MaterialTheme.typography.titleMedium)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (habit in otherHabits) {
+                        val checked = habit.id in selectedIds
+                        Surface(shape = RoundedCornerShape(16.dp), color = scheme.surfaceContainerHigh) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().toggleable(
+                                    value = checked,
+                                    enabled = !isMoving,
+                                    role = Role.Checkbox,
+                                    onValueChange = { selected ->
+                                        selectedIds = if (selected) selectedIds + habit.id else selectedIds - habit.id
+                                    }
+                                ).padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Checkbox(checked = checked, onCheckedChange = null, enabled = !isMoving)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(habit.name, style = MaterialTheme.typography.titleSmall)
+                                    if (habit.lifestyleName.isNotBlank()) {
+                                        Text(
+                                            habit.lifestyleName,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = scheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
-
-                Card(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                    )
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(vertical = 20.dp, horizontal = 12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.SpaceBetween
+                if (moveError != null) Text(moveError, color = scheme.error, style = MaterialTheme.typography.bodySmall)
+                Row(modifier = Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
+                        onClick = {
+                            choosingHabits = false
+                            selectedIds = emptySet()
+                        },
+                        enabled = !isMoving
+                    ) { Text("Cancel") }
+                    FilledTonalButton(
+                        onClick = { onMoveHabits(pendingIds.toList()) },
+                        enabled = pendingIds.isNotEmpty() && !isMoving
+                    ) {
+                        Text(if (isMoving) "Moving…" else "Move ${pendingIds.size}")
+                    }
+                }
+            } else {
+                Text("Habits", style = MaterialTheme.typography.titleMedium)
+                if (habits.isEmpty()) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        color = scheme.surfaceContainerHigh
                     ) {
                         Text(
-                            text = "Weekly Progress",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            "No habits in this lifestyle yet.",
+                            modifier = Modifier.padding(16.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = scheme.onSurfaceVariant
                         )
-
-                        Text(
-                            text = weeklyActivity.toString(),
-                            fontSize = 52.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = lifestyle.iconColor,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(vertical = 8.dp)
-                        )
-
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                text = "this week",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "of $totalHabitsCount habits",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (habit in habits) {
+                            Surface(
+                                onClick = { onOpenHabit(habit.id) },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(20.dp),
+                                color = scheme.surfaceContainerHigh
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Icon(habit.icon, null, tint = habit.habitColor, modifier = Modifier.size(24.dp))
+                                    Text(habit.name, style = MaterialTheme.typography.titleSmall)
+                                }
+                            }
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-
-            HabitOverviewCard(
-                totalHabits = totalHabitsCount,
-                completedToday = completedHabitsToday,
-                color = lifestyle.iconColor
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Text(
-                text = "Lifestyle Information",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                )
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    InfoRow(
-                        icon = Icons.Outlined.CalendarToday,
-                        label = "Created",
-                        value = lifestyle.createdDate.ifEmpty { "Recently" },
-                        color = lifestyle.iconColor
-                    )
-
-                    HorizontalDivider(
-                        Modifier,
-                        DividerDefaults.Thickness,
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
-                    )
-
-                    InfoRow(
-                        icon = Icons.Outlined.CenterFocusStrong,
-                        label = "Status",
-                        value = if (lifestyle.isActive) "Active" else "Archived",
-                        color = if (lifestyle.isActive) Color(0xFF4CAF50) else Color(0xFF757575),
-                        showBadge = lifestyle.isActive
-                    )
+            HorizontalDivider()
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onEdit) {
+                    Icon(Icons.Default.Edit, null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Edit")
                 }
-            }
-
-            Spacer(modifier = Modifier.height(32.dp))
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                OutlinedButton(
-                    onClick = { onEdit(lifestyle) },
-                    modifier = Modifier.weight(1f).height(52.dp),
-                    shape = RoundedCornerShape(26.dp),
-                    border = BorderStroke(1.5.dp, lifestyle.iconColor)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Edit,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = lifestyle.iconColor
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Edit", color = lifestyle.iconColor)
-                }
-
-                Button(
-                    onClick = {
-                        confirmText = ""
-                        showDeleteDialog = true
-                    },
-                    modifier = Modifier.weight(1f).height(52.dp),
-                    shape = RoundedCornerShape(26.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError
-                    )
-                ) {
-                    Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Delete")
+                TextButton(onClick = { showDeleteDialog = true }) {
+                    Icon(Icons.Default.Delete, null, tint = scheme.error, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Delete", color = scheme.error)
                 }
             }
         }
@@ -403,70 +219,24 @@ fun LifestyleInfoPanel(
 
     if (showDeleteDialog) {
         AlertDialog(
-            onDismissRequest = {
-                showDeleteDialog = false
-                confirmText = ""
-            },
-            title = {
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text("Delete lifestyle?") },
+            text = {
                 Text(
-                    text = "Delete lifestyle?",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
+                    when {
+                        habits.isEmpty() -> "Remove ${lifestyle.name}?"
+                        lifestyle.id == "default_other" -> "Habits in ${lifestyle.name} will become uncategorized."
+                        else -> "Habits in ${lifestyle.name} will move to Other."
+                    }
                 )
             },
-            text = {
-                Column {
-                    Text(
-                        text = "This will archive all habits in this lifestyle category.",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Text(
-                        text = "This action cannot be undone.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    OutlinedTextField(
-                        value = confirmText,
-                        onValueChange = { confirmText = it },
-                        placeholder = { Text("Type Delete to confirm") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.error,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.5f)
-                        )
-                    )
-                }
-            },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        if (confirmText == "Delete") {
-                            scope.launch {
-                                onDelete(lifestyle)
-                                showDeleteDialog = false
-                                onDismiss()
-                            }
-                        }
-                    },
-                    enabled = confirmText == "Delete"
-                ) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
                 TextButton(onClick = {
                     showDeleteDialog = false
-                    confirmText = ""
-                }) {
-                    Text("Cancel")
-                }
+                    onDelete()
+                }) { Text("Delete", color = scheme.error) }
             },
-            shape = RoundedCornerShape(28.dp)
+            dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") } }
         )
     }
 }
-
-
-

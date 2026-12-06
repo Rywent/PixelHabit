@@ -5,24 +5,25 @@ import com.rywent.pixelhabit.data.local.AppDatabase
 import com.rywent.pixelhabit.data.local.entity.HabitCompletionEntity
 import com.rywent.pixelhabit.data.local.entity.HabitEntity
 import com.rywent.pixelhabit.data.model.HabitWithCompletion
-import com.rywent.pixelhabit.data.utils.calculateBestStreak
-import com.rywent.pixelhabit.data.utils.calculateNewStreak
+import com.rywent.pixelhabit.data.utils.HabitSchedule
+import com.rywent.pixelhabit.data.utils.HabitStreaks
 import com.rywent.pixelhabit.data.utils.calculateWeeklyProgress
-import com.rywent.pixelhabit.data.utils.findPreviousScheduledDate
-import com.rywent.pixelhabit.data.utils.isHabitScheduledForDate
+import com.rywent.pixelhabit.data.utils.isScheduledDay
+import com.rywent.pixelhabit.data.utils.lostStreakOnRefresh
 import com.rywent.pixelhabit.data.utils.shouldResetWeeklyProgress
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
-import java.time.format.TextStyle
-import java.util.Locale
+import java.time.ZoneId
 
 class HabitRepository(
     private val database: AppDatabase
 ) {
     private val habitDao = database.habitDao()
     private val completionDao = database.habitCompletionDao()
+    private val userDao = database.userDao()
 
     fun getHabitsForToday(userId: String, today: String): Flow<List<HabitWithCompletion>> {
         return habitDao.getHabitsForToday(userId, today)
@@ -36,13 +37,6 @@ class HabitRepository(
         return completionDao.getCompletion(habitId, date)
     }
 
-    suspend fun getHabitsByLifestyleIdOnce(lifestyleId: String, userId: String): List<HabitEntity> {
-        return habitDao.getHabitsByLifestyleIdOnce(lifestyleId, userId)
-    }
-
-    suspend fun getCompletionsBetween(startDate: String, endDate: String): List<HabitCompletionEntity> {
-        return completionDao.getCompletionsBetween(startDate, endDate)
-    }
     fun getCompletionsByDate(date: String): Flow<List<HabitCompletionEntity>> {
         return completionDao.getCompletionsByDate(date)
     }
@@ -66,9 +60,10 @@ class HabitRepository(
 
     suspend fun toggleCompletion(habitId: String, date: String, completed: Boolean) {
         try {
-            val completionDate = LocalDate.parse(date)
             database.withTransaction {
                 val habit = habitDao.getHabitById(habitId) ?: return@withTransaction
+                val today = LocalDate.now()
+                if (date != today.toString() || !isScheduledDay(habit, today)) return@withTransaction
                 val previous = completionDao.getCompletion(habitId, date)
                 val wasCompleted = previous?.completed == true
                 if (wasCompleted == completed && previous?.isPostponed != true) return@withTransaction
@@ -84,7 +79,6 @@ class HabitRepository(
                     )
                 )
 
-                val today = LocalDate.now()
                 val newDone = completionDao.countCompletedForHabit(
                     habitId,
                     start = today.with(DayOfWeek.MONDAY).toString(),
@@ -93,18 +87,7 @@ class HabitRepository(
                 val newProgress = calculateWeeklyProgress(newDone, habit.weeklyGoal)
                 habitDao.updateProgress(habitId, newProgress, newDone, now)
 
-                if (completed) {
-                    val previousScheduledDate = findPreviousScheduledDate(habit, completionDate)
-                    val previousMark = previousScheduledDate?.let {
-                        completionDao.getCompletion(habitId, it.toString())
-                    }
-                    val newStreak = calculateNewStreak(habit.currentStreak, previousMark?.completed == true)
-                    val newBest = calculateBestStreak(newStreak, habit.bestStreak)
-                    habitDao.updateStreak(habitId, newStreak, newBest, now)
-                } else {
-                    val newStreak = calculateCurrentStreak(habitId, date, habit)
-                    habitDao.updateStreak(habitId, newStreak, habit.bestStreak, now)
-                }
+                updateStreaks(habit.userId, today, habitId)
             }
         } catch (e: CancellationException) {
             throw e
@@ -116,6 +99,9 @@ class HabitRepository(
     suspend fun postponeHabit(habitId: String, date: String, reason: String?, isPostponed: Boolean = true) {
         try {
             database.withTransaction {
+                val habit = habitDao.getHabitById(habitId) ?: return@withTransaction
+                val today = LocalDate.now()
+                if (date != today.toString() || !isScheduledDay(habit, today)) return@withTransaction
                 val existing = completionDao.getCompletion(habitId, date)
                 if (existing?.completed == true || (existing == null && !isPostponed)) return@withTransaction
                 val mark = existing ?: HabitCompletionEntity(habitId = habitId, date = date)
@@ -125,6 +111,7 @@ class HabitRepository(
                         postponeReason = if (isPostponed) reason else null
                     )
                 )
+                updateStreaks(habit.userId, today, habitId)
             }
         } catch (e: CancellationException) {
             throw e
@@ -133,33 +120,14 @@ class HabitRepository(
         }
     }
 
-    suspend fun checkAndResetStreaks(userId: String) {
-        val today = LocalDate.now()
-        val todayString = today.toString()
-        val todayDayOfWeek = today.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.US)
-
-        val habits = habitDao.getAllHabitsOnce(userId)
-        habits.forEach { habit ->
-            val lastScheduledDate = findPreviousScheduledDate(habit, today)
-
-            if (lastScheduledDate != null) {
-                val lastScheduledCompletion = completionDao.getCompletion(
-                    habit.id,
-                    lastScheduledDate.toString()
-                )
-
-                val todayCompletion = completionDao.getCompletion(habit.id, todayString)
-                val isScheduledToday = isHabitScheduledForDate(habit, todayString, todayDayOfWeek)
-
-                val lastScheduledDone = lastScheduledCompletion?.completed == true ||
-                        lastScheduledCompletion?.isPostponed == true
-
-                if (!lastScheduledDone && habit.currentStreak > 0) {
-                    if ((isScheduledToday && todayCompletion?.completed != true) || !isScheduledToday) {
-                        habitDao.updateStreak(habit.id, 0, habit.bestStreak, System.currentTimeMillis())
-                    }
-                }
-            }
+    suspend fun refreshStreaks(userId: String): Int? = database.withTransaction {
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        val previous = userDao.getUserById(userId)
+        val current = updateStreaks(userId, today)
+        previous?.let {
+            val updatedOn = Instant.ofEpochMilli(it.updatedAt).atZone(zone).toLocalDate()
+            lostStreakOnRefresh(it.currentStreak, current, updatedOn, today)
         }
     }
 
@@ -188,128 +156,56 @@ class HabitRepository(
     }
 
     suspend fun insertHabit(habit: HabitEntity) {
-        habitDao.insertHabit(habit)
+        database.withTransaction {
+            habitDao.insertHabit(habit)
+            updateStreaks(habit.userId, LocalDate.now(), habit.id)
+        }
     }
 
-    suspend fun updateHabit(habit: HabitEntity) {
-        habitDao.updateHabit(habit)
+    suspend fun updateHabit(habit: HabitEntity): HabitEntity? = database.withTransaction {
+        val saved = habitDao.getHabitByIdAndByUserId(habit.userId, habit.id) ?: return@withTransaction null
+        val today = LocalDate.now()
+        val mark = completionDao.getCompletion(saved.id, today.toString())
+        val effectiveDate = if (mark?.completed == true || mark?.isPostponed == true) {
+            today.plusDays(1)
+        } else today
+        val updated = habit.copy(
+            createdAt = saved.createdAt,
+            weeklyProgress = calculateWeeklyProgress(saved.weeklyDone, habit.weeklyGoal),
+            weeklyDone = saved.weeklyDone,
+            currentStreak = saved.currentStreak,
+            bestStreak = saved.bestStreak,
+            scheduleHistory = saved.scheduleHistory
+        )
+        val withHistory = updated.copy(scheduleHistory = HabitSchedule(saved).nextHistory(updated, effectiveDate))
+        habitDao.updateHabit(withHistory)
+        updateStreaks(habit.userId, today, habit.id)
+            habitDao.getHabitById(habit.id)
     }
 
     suspend fun deleteHabit(habitId: String) {
-        habitDao.deleteHabit(habitId)
+        database.withTransaction {
+            val habit = habitDao.getHabitById(habitId) ?: return@withTransaction
+            habitDao.deleteHabit(habitId)
+            updateStreaks(habit.userId, LocalDate.now(), habit.id)
+        }
     }
 
-    private suspend fun calculateCurrentStreak(habitId: String, fromDate: String, habit: HabitEntity): Int {
-        var streak = 0
-        var currentDate = LocalDate.parse(fromDate).minusDays(1)
-        var daysChecked = 0
-
-        while (daysChecked < 30) {
-            val dayOfWeek = currentDate.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.US)
-            val habitCreatedDate = LocalDate.ofEpochDay(habit.createdAt / 86400000)
-            val habitExists = !habitCreatedDate.isAfter(currentDate)
-
-            if (habitExists && isHabitScheduledForDate(habit, currentDate.toString(), dayOfWeek)) {
-                val completion = completionDao.getCompletion(habitId, currentDate.toString())
-
-                val isCompleted = completion?.completed == true
-                val isPostponed = completion?.isPostponed == true
-
-                if (isCompleted || isPostponed) {
-                    streak++
-                    currentDate = currentDate.minusDays(1)
-                } else {
-                    break
-                }
-            } else {
-                currentDate = currentDate.minusDays(1)
-            }
-            daysChecked++
-        }
-        return streak
-    }
-
-    private fun isHabitExistsOnDate(habit: HabitEntity, date: LocalDate): Boolean {
-        val habitCreatedDate = LocalDate.ofEpochDay(habit.createdAt / 86400000)
-        return !habitCreatedDate.isAfter(date)
-    }
-
-    suspend fun calculateAndUpdateGlobalStreak(userId: String): Int {
-        val today = LocalDate.now()
-        val todayString = today.toString()
-        val todayDayOfWeek = today.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.US)
-
-        val allHabits = habitDao.getAllHabitsOnce(userId)
-        if (allHabits.isEmpty()) return 0
-
-        val scheduledToday = allHabits.filter { habit ->
-            isHabitExistsOnDate(habit, today) &&
-                    isHabitScheduledForDate(habit, todayString, todayDayOfWeek)
-        }
-
-        if (scheduledToday.isEmpty()) {
-            return calculateStreakBeforeToday(userId, today.minusDays(1), allHabits)
-        }
-
-        val completionsToday = completionDao.getCompletionsByDateOnce(todayString)
-
-        val doneCountToday = scheduledToday.count { habit ->
-            completionsToday.any {
-                it.habitId == habit.id && (it.completed || it.isPostponed)
+    private suspend fun updateStreaks(userId: String, today: LocalDate, habitId: String? = null): Int {
+        val habits = habitDao.getAllHabitsOnce(userId)
+        val completions = completionDao.getStreakCompletions(userId, today.toString())
+        val streaks = HabitStreaks(habits, completions, today, ZoneId.systemDefault())
+        val now = System.currentTimeMillis()
+        for (habit in habits) {
+            if (habitId != null && habit.id != habitId) continue
+            val streak = streaks.forHabit(habit.id)
+            val best = maxOf(streak, habit.bestStreak)
+            if (streak != habit.currentStreak || best != habit.bestStreak) {
+                habitDao.updateStreak(habit.id, streak, best, now)
             }
         }
-
-        val isTodayPassed = doneCountToday.toFloat() / scheduledToday.size >= 0.5f
-
-        if (!isTodayPassed) {
-            return calculateStreakBeforeToday(userId, today.minusDays(1), allHabits)
-        }
-
-        return 1 + calculateStreakBeforeToday(userId, today.minusDays(1), allHabits)
-    }
-
-    private suspend fun calculateStreakBeforeToday(
-        userId: String,
-        fromDate: LocalDate,
-        allHabits: List<HabitEntity>
-    ): Int {
-        var streak = 0
-        var currentDate = fromDate
-        var daysChecked = 0
-        val maxDays = 30
-
-        while (daysChecked < maxDays && streak < maxDays) {
-            val dateString = currentDate.toString()
-            val dayOfWeek = currentDate.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.US)
-
-            val scheduled = allHabits.filter { habit ->
-                isHabitExistsOnDate(habit, currentDate) &&
-                        isHabitScheduledForDate(habit, dateString, dayOfWeek)
-            }
-
-            if (scheduled.isEmpty()) {
-                currentDate = currentDate.minusDays(1)
-                daysChecked++
-                continue
-            }
-
-            val completions = completionDao.getCompletionsByDateOnce(dateString)
-
-            val doneCount = scheduled.count { habit ->
-                completions.any {
-                    it.habitId == habit.id && (it.completed || it.isPostponed)
-                }
-            }
-
-            if (doneCount.toFloat() / scheduled.size >= 0.5f) {
-                streak++
-                currentDate = currentDate.minusDays(1)
-            } else {
-                break
-            }
-            daysChecked++
-        }
-
-        return streak
+        val current = streaks.forUser()
+        userDao.updateStreak(userId, current, now)
+        return current
     }
 }

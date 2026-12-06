@@ -26,7 +26,9 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -52,6 +54,10 @@ import com.rywent.pixelhabit.presentation.screens.home.components.StreakCard
 import com.rywent.pixelhabit.presentation.screens.home.components.TodayHabitsHeader
 import com.rywent.pixelhabit.presentation.screens.home.components.WeekStatistics
 import com.rywent.pixelhabit.presentation.screens.home.components.WelcomeHeader
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import java.time.Duration
+import java.time.ZonedDateTime
 
 @OptIn(ExperimentalTextApi::class)
 @Composable
@@ -66,7 +72,14 @@ fun HomeScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.refreshToday()
     }
-
+    LaunchedEffect(viewModel) {
+        while (isActive) {
+            val now = ZonedDateTime.now()
+            val midnight = now.toLocalDate().plusDays(1).atStartOfDay(now.zone)
+            delay(Duration.between(now, midnight).toMillis().coerceAtLeast(1))
+            viewModel.refreshToday()
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -137,6 +150,7 @@ fun HomeScreen(
                     items = displayHabits,
                     key = { it.id }
                 ) { habit ->
+                    val date = uiState.todayHabitsDate
                     HabitTodayCard(
                         modifier = Modifier.animateItem(
                             fadeInSpec = tween(300),
@@ -149,13 +163,13 @@ fun HomeScreen(
                         isCompleted = habit.isCompleted,
                         isPostponed = habit.isPostponed,
                         onCheckedChange = { completed ->
-                            viewModel.onHabitCheckboxClicked(habit.id, completed)
+                            viewModel.onHabitCheckboxClicked(habit.id, completed, date)
                         },
                         onPostpone = {
                             if (habit.isPostponed) {
-                                viewModel.cancelPostponeHabit(habit.id)
+                                viewModel.cancelPostponeHabit(habit.id, date)
                             } else {
-                                viewModel.onPostponeHabit(habit.id)
+                                viewModel.onPostponeHabit(habit.id, date)
                             }
                         }
                     )
@@ -208,7 +222,9 @@ fun HomeScreen(
                 ),
                 shape = RoundedCornerShape(16.dp)
             ) {
-                StreakPanel(streak = uiState.streakPanelValue, isResetMode = uiState.isStreakReset )
+                key(uiState.streakPanelValue, uiState.isStreakReset) {
+                    StreakPanel(streak = uiState.streakPanelValue, isResetMode = uiState.isStreakReset)
+                }
             }
         }
 

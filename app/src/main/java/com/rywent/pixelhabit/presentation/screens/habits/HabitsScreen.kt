@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -63,16 +64,17 @@ fun HabitsScreen(
     val tabs = listOf("HABITS", "LIFESTYLE", "QUESTS")
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.refreshHabitsForToday()
         viewModel.refreshQuestSchedules()
     }
 
     LaunchedEffect(uiState.selectedTabIndex) {
-        if (uiState.selectedTabIndex != 2) return@LaunchedEffect
-        viewModel.refreshQuestSchedules()
+        if (uiState.selectedTabIndex == 2) viewModel.refreshQuestSchedules()
         while (isActive) {
             val now = ZonedDateTime.now()
             val midnight = now.toLocalDate().plusDays(1).atStartOfDay(now.zone)
             delay(Duration.between(now, midnight).toMillis().coerceAtLeast(1))
+            viewModel.refreshHabitsForToday()
             viewModel.refreshQuestSchedules()
         }
     }
@@ -150,11 +152,15 @@ fun HabitsScreen(
                         )
                         1 -> LifestyleSubScreen(
                             navigateToLifestyleDetails = { viewModel.onLifestyleClick(it) },
-                            uiState = uiState
+                            uiState = uiState,
+                            onSort = viewModel::sortLifestyles
                         )
                         2 -> QuestsSubScreen(
                             navigateToQuestDetails = { viewModel.onQuestClick(it) },
-                            uiState = uiState
+                            uiState = uiState,
+                            onSort = viewModel::sortQuests,
+                            onCheckIn = viewModel::onIncrementQuestProgress,
+                            onCreate = viewModel::onQuestCreateClick
                         )
                     }
 
@@ -169,7 +175,8 @@ fun HabitsScreen(
                 lifestyles = uiState.lifestyles,
                 onHabitCreated = { habit ->
                     viewModel.createHabit(habit)
-                }
+                },
+                initialLifestyleId = uiState.newHabitLifestyleId
             )
         }
 
@@ -188,6 +195,7 @@ fun HabitsScreen(
                 onDismiss = viewModel::onDismissQuestForm,
                 onSaveQuest = viewModel::saveQuest,
                 editingQuest = uiState.editingQuest,
+                template = uiState.questTemplate,
                 isSaving = uiState.isSavingQuest,
                 saveError = uiState.questSaveError
             )
@@ -205,28 +213,44 @@ fun HabitsScreen(
             )
         }
 
-        if (uiState.showLifestyleDetailsPanel && uiState.selectedLifestyle != null) {
+        val lifestyle = uiState.selectedLifestyle
+        if (uiState.showLifestyleDetailsPanel && lifestyle != null &&
+            !uiState.showCreateHabitPanel && !uiState.showEditLifestylePanel
+        ) {
+            val sortedHabits = remember(uiState.allHabits) {
+                uiState.allHabits.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+            }
             LifestyleInfoPanel(
-                lifestyle = uiState.selectedLifestyle!!,
-                onDismiss = { viewModel.onLifestyleDetailDismiss() },
-                onEdit = { lifestyle -> viewModel.onLifestyleEditClick(lifestyle) },
-                onDelete = { lifestyle -> viewModel.onLifestyleDelete(lifestyle) },
-                totalHabitsCount = uiState.totalLifestyleHabitCount,
-                completedHabitsToday = uiState.lifestyleHabitsCompletedToday,
-                weeklyActivity = uiState.lifestyleWeeklyActivity,
-                monthlyGoal = uiState.lifestyleMonthlyGoal,
-                monthlyProgress = uiState.lifestyleMonthlyProgress
+                lifestyle = lifestyle,
+                habits = sortedHabits.filter { it.lifestyleId == lifestyle.id },
+                otherHabits = sortedHabits.filter { it.lifestyleId != lifestyle.id },
+                isMoving = uiState.isMovingLifestyleHabits,
+                moveError = uiState.lifestyleError,
+                onDismiss = viewModel::onLifestyleDetailDismiss,
+                onEdit = { viewModel.onLifestyleEditClick(lifestyle) },
+                onDelete = { viewModel.onLifestyleDelete(lifestyle) },
+                onTogglePin = { viewModel.setLifestylePinned(lifestyle) },
+                onAddHabit = { viewModel.onHabitCreateClick(lifestyle.id) },
+                onOpenHabit = { habitId ->
+                    viewModel.onLifestyleDetailDismiss()
+                    viewModel.onHabitClick(habitId)
+                },
+                onMoveHabits = { habitIds -> viewModel.moveLifestyleHabits(lifestyle.id, habitIds) }
             )
         }
 
-        if (uiState.showQuestDetailsPanel && uiState.selectedQuest != null && uiState.editingQuest == null) {
+        val quest = uiState.selectedQuest
+        if (uiState.showQuestDetailsPanel && quest != null && uiState.editingQuest == null) {
             QuestInfoPanel(
-                quest = uiState.selectedQuest!!,
+                quest = quest,
                 today = uiState.questDate,
                 onDismiss = { viewModel.onQuestDetailDismiss() },
                 onEdit = viewModel::onQuestEditClick,
                 onIncrement = { questId -> viewModel.onIncrementQuestProgress(questId) },
-                onDelete = { quest -> viewModel.onQuestDelete(quest) }
+                onDelete = { quest -> viewModel.onQuestDelete(quest) },
+                onRunAgain = viewModel::onRunQuestAgain,
+                isCheckingIn = quest.id in uiState.checkingInQuestIds,
+                checkInFailed = quest.id in uiState.questCheckInErrors
             )
         }
 
@@ -261,18 +285,20 @@ fun HabitsScreen(
                 onDismiss = { viewModel.onFilterDismiss() }
             )
         }
-        AddItemButton(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(bottom = 25.dp, end = 15.dp),
-            onClick = {
-                when (uiState.selectedTabIndex) {
-                    0 -> viewModel.onHabitCreateClick()
-                    1 -> viewModel.onLifestyleCreateClick()
-                    2 -> viewModel.onQuestCreateClick()
+        if (uiState.selectedTabIndex != 2 || uiState.quests.isNotEmpty()) {
+            AddItemButton(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(bottom = 25.dp, end = 15.dp),
+                onClick = {
+                    when (uiState.selectedTabIndex) {
+                        0 -> viewModel.onHabitCreateClick()
+                        1 -> viewModel.onLifestyleCreateClick()
+                        2 -> viewModel.onQuestCreateClick()
+                    }
                 }
-            }
-        )
+            )
+        }
     }
 }
 

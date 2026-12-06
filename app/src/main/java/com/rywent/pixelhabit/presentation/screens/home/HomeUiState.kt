@@ -3,6 +3,7 @@ package com.rywent.pixelhabit.presentation.screens.home
 import com.rywent.pixelhabit.presentation.components.habit.TodayHabitData
 import com.rywent.pixelhabit.presentation.screens.habits.components.LifestyleData
 import com.rywent.pixelhabit.presentation.screens.home.components.DayStat
+import java.time.LocalDate
 
 data class HomeUiState(
     val isLoading: Boolean = true,
@@ -23,6 +24,7 @@ data class HomeUiState(
     val streakPanelValue: Int = 0,
 
     val todayHabits: List<TodayHabitData> = emptyList(),
+    val todayHabitsDate: LocalDate? = null,
     val isTodayHabitsExpanded: Boolean = false,
 
     val showPostponeSheet: Boolean = false,

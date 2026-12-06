@@ -39,6 +39,7 @@ fun CreateQuestPanel(
     onDismiss: () -> Unit,
     onSaveQuest: (QuestData) -> Unit,
     editingQuest: QuestData? = null,
+    template: QuestData? = null,
     isSaving: Boolean = false,
     saveError: String? = null
 ) {
@@ -56,15 +57,16 @@ fun CreateQuestPanel(
     val today = LocalDate.now()
     val originalStart = editingQuest?.startDate?.let(QuestUtils::parseSavedDate) ?: today
     val defaultColor = MaterialTheme.colorScheme.primary
+    val initial = editingQuest ?: template
 
-    var questName by remember(editingQuest?.id) { mutableStateOf(editingQuest?.name.orEmpty()) }
-    var questDescription by remember(editingQuest?.id) { mutableStateOf(editingQuest?.description.orEmpty()) }
-    var selectedIcon by remember(editingQuest?.id) { mutableStateOf(editingQuest?.icon ?: Icons.Outlined.Explore) }
-    var selectedColor by remember(editingQuest?.id) { mutableStateOf(editingQuest?.iconColor ?: defaultColor) }
-    var totalDays by remember(editingQuest?.id) { mutableIntStateOf(editingQuest?.totalDays ?: 7) }
-    var startDate by remember(editingQuest?.id) { mutableStateOf(originalStart) }
-    var failureMode by remember(editingQuest?.id) { mutableStateOf(editingQuest?.failureMode ?: FailureMode.SHIFT) }
-    val questId = remember(editingQuest?.id) { editingQuest?.id ?: UUID.randomUUID().toString() }
+    var questName by remember(initial?.id) { mutableStateOf(initial?.name.orEmpty()) }
+    var questDescription by remember(initial?.id) { mutableStateOf(initial?.description.orEmpty()) }
+    var selectedIcon by remember(initial?.id) { mutableStateOf(initial?.icon ?: Icons.Outlined.Explore) }
+    var selectedColor by remember(initial?.id) { mutableStateOf(initial?.iconColor ?: defaultColor) }
+    var totalDays by remember(initial?.id) { mutableIntStateOf(initial?.totalDays ?: 7) }
+    var startDate by remember(initial?.id) { mutableStateOf(originalStart) }
+    var failureMode by remember(initial?.id) { mutableStateOf(initial?.failureMode ?: FailureMode.SHIFT) }
+    val questId = remember(initial?.id) { editingQuest?.id ?: UUID.randomUUID().toString() }
     val completedDays = editingQuest?.completedDays ?: 0
     val minimumDuration = (completedDays + 1).coerceAtMost(365)
     val canChangeStart = QuestUtils.canEditStartDate(

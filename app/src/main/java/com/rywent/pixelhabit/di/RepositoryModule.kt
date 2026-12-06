@@ -2,7 +2,6 @@ package com.rywent.pixelhabit.di
 
 import com.rywent.pixelhabit.data.local.dao.FocusPresetDao
 import com.rywent.pixelhabit.data.local.dao.FocusSessionDao
-import com.rywent.pixelhabit.data.local.dao.LifestyleDao
 import com.rywent.pixelhabit.data.local.AppDatabase
 import com.rywent.pixelhabit.data.local.dao.UserDao
 import com.rywent.pixelhabit.data.repository.FocusRepository
@@ -34,8 +33,8 @@ object RepositoryModule {
 
     @Provides
     @Singleton
-    fun provideLifestyleRepository(lifestyleDao: LifestyleDao): LifestyleRepository {
-        return LifestyleRepository(lifestyleDao)
+    fun provideLifestyleRepository(database: AppDatabase): LifestyleRepository {
+        return LifestyleRepository(database)
     }
 
     @Provides

@@ -9,10 +9,9 @@ import com.rywent.pixelhabit.data.mapper.toTodayHabitData
 import com.rywent.pixelhabit.data.repository.HabitRepository
 import com.rywent.pixelhabit.data.repository.LifestyleRepository
 import com.rywent.pixelhabit.data.repository.UserRepository
-import com.rywent.pixelhabit.data.utils.isHabitScheduledForDate
+import com.rywent.pixelhabit.data.utils.isScheduledDay
 import com.rywent.pixelhabit.notifications.habit.HabitNotificationScheduler
 import com.rywent.pixelhabit.presentation.components.habit.HabitData
-import com.rywent.pixelhabit.presentation.screens.habits.components.HabitsFilter.Companion.today
 import com.rywent.pixelhabit.presentation.screens.home.components.DayStat
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -25,7 +24,6 @@ import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.time.format.TextStyle
 import java.util.Locale
 import javax.inject.Inject
 
@@ -45,31 +43,17 @@ class HomeViewModel @Inject constructor(
     private var streakPanelJob: Job? = null
     private var todayHabitsJob: Job? = null
     private var loadedDate: LocalDate? = null
-    private var isFirstLoad = true
 
     companion object {
         private const val STREAK_PANEL_DISPLAY_DURATION = 4000L
-        private const val STREAK_PANEL_EXIT_ANIMATION_DURATION = 500L
         private const val STREAK_RESET_PANEL_DURATION = 7000L
     }
 
     init {
-        initializeUser()
+        _uiState.update { it.copy(userName = getUserName()) }
         collectLifestyles()
         collectUserStreak()
         refreshToday()
-    }
-
-    private fun initializeUser() {
-        viewModelScope.launch {
-            val user = userRepository.ensureDefaultUser()
-            _uiState.update {
-                it.copy(
-                    userName = getUserName(),
-                    currentStreak = user.currentStreak
-                )
-            }
-        }
     }
 
     private fun collectLifestyles() {
@@ -85,39 +69,26 @@ class HomeViewModel @Inject constructor(
     private fun collectUserStreak() {
         viewModelScope.launch {
             userRepository.getUserFlow(userId).collect { user ->
-                user?.let { handleStreakUpdate(it.currentStreak) }
+                user?.let { handleStreakUpdate(it.currentStreak, it.bestStreak) }
             }
         }
     }
 
-    private fun handleStreakUpdate(newStreak: Int) {
-        val isIncrease = previousStreak != null && newStreak > previousStreak!!
-        val isReset = previousStreak != null && newStreak < previousStreak!!
-        val previousValue = previousStreak
-
+    private fun handleStreakUpdate(newStreak: Int, bestStreak: Int) {
+        val previous = previousStreak
         previousStreak = newStreak
 
-        _uiState.update { state ->
-            state.copy(
+        _uiState.update {
+            it.copy(
                 currentStreak = newStreak,
-                bestStreak = maxOf(newStreak, state.bestStreak)
+                bestStreak = bestStreak
             )
         }
 
         when {
-
-            isIncrease -> {
-                isFirstLoad = false
-                showStreakPanel(newStreak, isResetMode = false)
-            }
-
-            isReset && isFirstLoad -> {
-                isFirstLoad = false
-                showStreakPanel(previousValue!!, isResetMode = true)
-            }
-
-            isReset && !isFirstLoad -> {
-            }
+            previous == null -> Unit
+            newStreak > previous -> showStreakPanel(newStreak, isResetMode = false)
+            newStreak < previous && !_uiState.value.isStreakReset -> hideStreakPanel()
         }
     }
 
@@ -126,19 +97,25 @@ class HomeViewModel @Inject constructor(
         if (today == loadedDate) return
         loadedDate = today
         todayHabitsJob?.cancel()
+        onDismissPostponeSheet()
         todayHabitsJob = viewModelScope.launch {
             _uiState.update { it.copy(currentDate = getCurrentDate(today)) }
+            userRepository.ensureDefaultUser()
             habitRepository.resetWeeklyProgressIfNeeded(userId)
-            habitRepository.checkAndResetStreaks(userId)
-            updateGlobalStreak()
+            habitRepository.refreshStreaks(userId)?.let { lostStreak ->
+                showStreakPanel(lostStreak, isResetMode = true)
+            }
 
-            val dayOfWeek = today.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.US)
             launch { collectWeekCompletions(today) }
-            collectTodayHabits(today.toString(), dayOfWeek)
+            collectTodayHabits(today)
         }
     }
 
-    fun onPostponeHabit(habitId: String) {
+    fun onPostponeHabit(habitId: String, date: LocalDate?) {
+        if (date != LocalDate.now()) {
+            refreshToday()
+            return
+        }
         _uiState.update {
             it.copy(
                 showPostponeSheet = true,
@@ -146,22 +123,10 @@ class HomeViewModel @Inject constructor(
             )
         }
     }
-    fun cancelPostponeHabit(habitId: String) {
-        viewModelScope.launch {
-            try {
-                val today = LocalDate.now().toString()
-
-                habitRepository.postponeHabit(
-                    habitId = habitId,
-                    date = today,
-                    reason = null,
-                    isPostponed = false
-                )
-                updateGlobalStreak()
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
+    fun cancelPostponeHabit(habitId: String, date: LocalDate?) {
+        date ?: return
+        refreshToday()
+        viewModelScope.launch { habitRepository.postponeHabit(habitId, date.toString(), null, false) }
     }
 
     fun onDismissPostponeSheet() {
@@ -174,28 +139,13 @@ class HomeViewModel @Inject constructor(
     }
 
     fun confirmPostponeHabit(reason: String, isPostponed: Boolean = true) {
-        val habitId = _uiState.value.selectedHabitId ?: return
-
+        val state = _uiState.value
+        val habitId = state.selectedHabitId ?: return
+        val date = state.todayHabitsDate ?: return
+        onDismissPostponeSheet()
+        refreshToday()
         viewModelScope.launch {
-            try {
-                val today = LocalDate.now().toString()
-
-                habitRepository.postponeHabit(habitId,
-                    today,
-                    reason = if (isPostponed) reason.ifBlank { null } else null,
-                    isPostponed)
-
-                updateGlobalStreak()
-
-                _uiState.update {
-                    it.copy(
-                        showPostponeSheet = false,
-                        selectedHabitId = null
-                    )
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
+            habitRepository.postponeHabit(habitId, date.toString(), reason.ifBlank { null }, isPostponed)
         }
     }
 
@@ -208,21 +158,22 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    private suspend fun collectTodayHabits(todayDateString: String, dayOfWeek: String) {
-        habitRepository.getHabitsForToday(userId, todayDateString).collect { habits ->
+    private suspend fun collectTodayHabits(today: LocalDate) {
+        habitRepository.getHabitsForToday(userId, today.toString()).collect { habits ->
             val todayHabits = habits
-                .filter { isHabitScheduledForDate(it.habit, todayDateString, dayOfWeek) }
+                .filter { isScheduledDay(it.habit, today) }
                 .map { it.toTodayHabitData() }
 
-            _uiState.update { it.copy(todayHabits = todayHabits) }
+            _uiState.update { it.copy(todayHabits = todayHabits, todayHabitsDate = today) }
         }
     }
 
 
-    fun onHabitCheckboxClicked(id: String, isCompleted: Boolean) {
+    fun onHabitCheckboxClicked(id: String, isCompleted: Boolean, date: LocalDate?) {
+        date ?: return
+        refreshToday()
         viewModelScope.launch {
-            habitRepository.toggleCompletion(id, LocalDate.now().toString(), isCompleted)
-            updateGlobalStreak()
+            habitRepository.toggleCompletion(id, date.toString(), isCompleted)
         }
     }
 
@@ -265,28 +216,20 @@ class HomeViewModel @Inject constructor(
 
     private fun showStreakPanel(streak: Int, isResetMode: Boolean) {
         streakPanelJob?.cancel()
+        _uiState.update {
+            it.copy(showStreakPanel = true, streakPanelValue = streak, isStreakReset = isResetMode)
+        }
 
         streakPanelJob = viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    showStreakPanel = true,
-                    streakPanelValue = streak,
-                    isStreakReset = isResetMode
-                )
-            }
-
             val duration = if (isResetMode) STREAK_RESET_PANEL_DURATION else STREAK_PANEL_DISPLAY_DURATION
             delay(duration)
-
-            delay(STREAK_PANEL_EXIT_ANIMATION_DURATION)
-
-            _uiState.update {
-                it.copy(
-                    showStreakPanel = false,
-                    isStreakReset = false
-                )
-            }
+            _uiState.update { it.copy(showStreakPanel = false) }
         }
+    }
+
+    private fun hideStreakPanel() {
+        streakPanelJob?.cancel()
+        _uiState.update { it.copy(showStreakPanel = false) }
     }
 
     private fun getUserName(): String = "Rywent"
@@ -311,11 +254,5 @@ class HomeViewModel @Inject constructor(
             }
             DayStat(shortName = shortName, value = value)
         }
-    }
-    private suspend fun updateGlobalStreak() {
-        val streak = habitRepository.calculateAndUpdateGlobalStreak(userId)
-        val user = userRepository.getUserById(userId)
-        val bestStreak = maxOf(streak, user?.bestStreak ?: 0)
-        userRepository.updateStreak(userId, streak, bestStreak)
     }
 }

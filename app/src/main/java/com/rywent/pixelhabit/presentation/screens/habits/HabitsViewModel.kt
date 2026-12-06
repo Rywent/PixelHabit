@@ -15,12 +15,15 @@ import com.rywent.pixelhabit.data.repository.FocusRepository
 import com.rywent.pixelhabit.data.repository.HabitRepository
 import com.rywent.pixelhabit.data.repository.LifestyleRepository
 import com.rywent.pixelhabit.data.repository.QuestRepository
-import com.rywent.pixelhabit.data.utils.LifestyleStatsUtils
+import com.rywent.pixelhabit.data.utils.isScheduledDay
 import com.rywent.pixelhabit.notifications.habit.HabitNotificationScheduler
 import com.rywent.pixelhabit.presentation.components.habit.HabitData
 import com.rywent.pixelhabit.presentation.screens.habits.components.HabitsFilter
 import com.rywent.pixelhabit.presentation.screens.habits.components.LifestyleData
+import com.rywent.pixelhabit.presentation.screens.habits.components.LifestyleSort
 import com.rywent.pixelhabit.presentation.screens.habits.components.QuestData
+import com.rywent.pixelhabit.presentation.screens.habits.components.QuestSort
+import com.rywent.pixelhabit.presentation.screens.habits.components.QuestStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
@@ -41,14 +44,12 @@ class HabitsViewModel @Inject constructor(
     val uiState: StateFlow<HabitsUIState> = _uiState.asStateFlow()
 
     private val userId = "default_user"
-    private var currentOpenLifestyleId: String? = null
-    private var lifestyleStatsJob: Job? = null
+    private var habitDataJob: Job? = null
+    private var habitsDate: LocalDate? = null
 
     init {
-        viewModelScope.launch {
-            habitRepository.resetWeeklyProgressIfNeeded(userId)
-        }
         loadData()
+        refreshHabitsForToday()
         observeFocusStats()
     }
 
@@ -125,9 +126,7 @@ class HabitsViewModel @Inject constructor(
 
     fun updateHabit(updatedHabit: HabitData) {
         viewModelScope.launch {
-            val habitEntity = updatedHabit.toEntity(userId)
-            habitRepository.updateHabit(habitEntity)
-
+            val habitEntity = habitRepository.updateHabit(updatedHabit.toEntity(userId)) ?: return@launch
             notificationScheduler.scheduleHabitReminder(habitEntity)
 
             onDismissEditHabitPanel()
@@ -166,145 +165,80 @@ class HabitsViewModel @Inject constructor(
         )}
     }
 
+    fun sortLifestyles(sort: LifestyleSort) {
+        _uiState.update { it.copy(lifestyleSort = sort) }
+    }
+
+    fun sortQuests(sort: QuestSort) {
+        _uiState.update { it.copy(questSort = sort) }
+    }
+
     fun onLifestyleClick(lifestyleId: String) {
-        currentOpenLifestyleId = lifestyleId
-
-        viewModelScope.launch {
-            val lifestyle = lifestyleRepository.getLifestyleById(lifestyleId)
-
-            if (lifestyle != null) {
-                val lifestyleData = lifestyle.toLifestyleData()
-
-                _uiState.update {
-                    it.copy(
-                        selectedLifestyleId = lifestyleId,
-                        selectedLifestyle = lifestyleData,
-                        showLifestyleDetailsPanel = true,
-                        isLoading = true
-                    )
-                }
-
-                loadLifestyleStats(lifestyleId)
-
-                _uiState.update { it.copy(isLoading = false) }
-            }
+        _uiState.update { state ->
+            val lifestyle = state.lifestyles.firstOrNull { it.id == lifestyleId } ?: return@update state
+            state.copy(
+                selectedLifestyleId = lifestyleId,
+                selectedLifestyle = lifestyle,
+                showLifestyleDetailsPanel = true,
+                lifestyleError = null
+            )
         }
     }
 
     fun onLifestyleEditClick(lifestyle: LifestyleData) {
-        _uiState.update { it.copy(
-            showEditLifestylePanel = true,
-            editingLifestyle = lifestyle
-        )}
+        _uiState.update { it.copy(showEditLifestylePanel = true, editingLifestyle = lifestyle) }
     }
 
     fun onDismissEditLifestylePanel() {
-        _uiState.update { it.copy(
-            showEditLifestylePanel = false,
-            editingLifestyle = null
-        )}
+        _uiState.update { it.copy(showEditLifestylePanel = false, editingLifestyle = null) }
     }
 
-    private suspend fun loadLifestyleStats(lifestyleId: String) {
-        try {
-            val habits = habitRepository.getHabitsByLifestyleIdOnce(lifestyleId, userId)
+    fun setLifestylePinned(lifestyle: LifestyleData) {
+        viewModelScope.launch {
+            lifestyleRepository.setPinned(userId, lifestyle.id, !lifestyle.isPinned)
+        }
+    }
 
-            if (habits.isEmpty()) {
-                _uiState.update { state ->
-                    state.copy(
-                        totalLifestyleHabitCount = 0,
-                        lifestyleHabitsCompletedToday = 0,
-                        lifestyleWeeklyActivity = 0,
-                        lifestyleMonthlyProgress = 0
-                    )
-                }
-                return
-            }
-
-            val today = LocalDate.now()
-            val startOfMonth = today.withDayOfMonth(1)
-            val endOfMonth = today.withDayOfMonth(today.lengthOfMonth())
-
-            val completions = habitRepository.getCompletionsBetween(
-                startDate = startOfMonth.toString(),
-                endDate = endOfMonth.toString()
-            )
-
-            val stats = LifestyleStatsUtils.calculateLifestyleStats(
-                habits = habits,
-                completions = completions
-            )
-
-            _uiState.update { state ->
-                state.copy(
-                    totalLifestyleHabitCount = stats.totalHabitsCount,
-                    lifestyleHabitsCompletedToday = stats.completedHabitsToday,
-                    lifestyleWeeklyActivity = stats.weeklyActivity,
-                    lifestyleMonthlyGoal = stats.monthlyGoal,
-                    lifestyleMonthlyProgress = stats.monthlyProgress
-                )
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-            _uiState.update { state ->
-                state.copy(
-                    error = e.message
-                )
+    fun moveLifestyleHabits(lifestyleId: String, habitIds: List<String>) {
+        if (_uiState.value.isMovingLifestyleHabits || habitIds.isEmpty()) return
+        _uiState.update { it.copy(isMovingLifestyleHabits = true, lifestyleError = null) }
+        viewModelScope.launch {
+            try {
+                lifestyleRepository.moveHabits(userId, lifestyleId, habitIds)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                _uiState.update { it.copy(lifestyleError = "Couldn’t move the habits. Try again.") }
+            } finally {
+                _uiState.update { it.copy(isMovingLifestyleHabits = false) }
             }
         }
     }
 
     fun onLifestyleDelete(lifestyle: LifestyleData) {
         viewModelScope.launch {
-            var otherLifestyle = lifestyleRepository.getDefaultOtherLifestyle(userId)
-
-            if (otherLifestyle == null) {
-                val defaultLifestyle = LifestyleEntity(
-                    id = "default_other",
-                    name = "Other",
-                    description = "Default category for uncategorized habits",
-                    iconPath = Icons.Default.QuestionMark.toPath(),
-                    iconColorArgb = Color(0xFF9E9E9E).value.toLong(),
-                    category = "General",
-                    createdDate = System.currentTimeMillis(),
-                    isActive = true,
-                    userId = userId
-                )
-                lifestyleRepository.insertLifestyle(defaultLifestyle)
-                otherLifestyle = lifestyleRepository.getDefaultOtherLifestyle(userId)
-            }
-
-            val habitsToUpdate = habitRepository.getHabitsByLifestyleIdOnce(lifestyle.id, userId)
-            habitsToUpdate.forEach { habitEntity ->
-                val updatedHabit = habitEntity.copy(
-                    lifestyleId = otherLifestyle?.id,
-                    lifestyleName = otherLifestyle?.name ?: "Other",
-                    lifestyleColorArgb = otherLifestyle?.iconColorArgb ?: Color(0xFF9E9E9E).value.toLong(),
-                    lifestyleIconPath = otherLifestyle?.iconPath ?: Icons.Default.QuestionMark.toPath()
-                )
-                habitRepository.updateHabit(updatedHabit)
-            }
-
-            lifestyleRepository.deleteLifestyle(lifestyle.id)
-
+            val fallback = LifestyleEntity(
+                id = "default_other",
+                name = "Other",
+                description = "Default category for uncategorized habits",
+                iconPath = Icons.Default.QuestionMark.toPath(),
+                iconColorArgb = Color(0xFF9E9E9E).value.toLong(),
+                category = "General",
+                isActive = true,
+                userId = userId
+            )
+            lifestyleRepository.deleteLifestyle(lifestyle.id, fallback)
             onLifestyleDetailDismiss()
-            refreshAllHabits()
         }
     }
 
     fun onLifestyleDetailDismiss() {
-        lifestyleStatsJob?.cancel()
-        currentOpenLifestyleId = null
         _uiState.update {
             it.copy(
                 showLifestyleDetailsPanel = false,
                 selectedLifestyleId = null,
                 selectedLifestyle = null,
-                totalLifestyleHabitCount = 0,
-                lifestyleHabitsCompletedToday = 0,
-                lifestyleWeeklyActivity = 0,
-                lifestyleMonthlyGoal = 0,
-                lifestyleMonthlyProgress = 0
+                lifestyleError = null
             )
         }
     }
@@ -312,79 +246,7 @@ class HabitsViewModel @Inject constructor(
     fun updateLifestyle(updatedLifestyle: LifestyleData) {
         viewModelScope.launch {
             lifestyleRepository.updateLifestyle(updatedLifestyle.toEntity(userId))
-
-            val habitsToUpdate = habitRepository.getHabitsByLifestyleIdOnce(updatedLifestyle.id, userId)
-
-            habitsToUpdate.forEach { habitEntity ->
-                val habitData = habitEntity.toHabitData()
-                val updatedHabitData = habitData.copy(
-                    lifestyleName = updatedLifestyle.name,
-                    lifestyleColor = updatedLifestyle.iconColor,
-                    lifestyleIcon = updatedLifestyle.icon
-                )
-                val updatedHabit = updatedHabitData.toEntity(userId)
-                habitRepository.updateHabit(updatedHabit)
-            }
-
             onDismissEditLifestylePanel()
-
-            if (_uiState.value.showLifestyleDetailsPanel && _uiState.value.selectedLifestyleId == updatedLifestyle.id) {
-                val freshLifestyle = lifestyleRepository.getLifestyleById(updatedLifestyle.id)
-                _uiState.update { state ->
-                    state.copy(
-                        selectedLifestyle = freshLifestyle?.toLifestyleData()
-                    )
-                }
-            }
-
-            refreshAllHabits()
-        }
-    }
-
-    private fun refreshAllHabits() {
-        viewModelScope.launch {
-            val today = LocalDate.now()
-            val todayString = today.toString()
-
-            val startOfWeek = today.with(java.time.DayOfWeek.MONDAY).toString()
-
-            habitRepository.resetWeeklyProgressIfNeeded(userId)
-
-            val habits = habitRepository.getAllHabits(userId).firstOrNull() ?: return@launch
-            val completions = habitRepository.getCompletionsByDate(todayString).firstOrNull() ?: return@launch
-
-            val weekCompletions = habitRepository.getCompletionsBetween(startOfWeek, todayString)
-
-            val completedIds = completions.filter { it.completed }.map { it.habitId }.toSet()
-
-            val weeklyDoneMap = weekCompletions
-                .filter { it.completed }
-                .groupBy { it.habitId }
-                .mapValues { it.value.size }
-
-            val updatedHabits = habits.map { entity ->
-                var weeklyDone = weeklyDoneMap[entity.id] ?: 0
-
-                val weeklyGoal = entity.weeklyGoal
-                if (weeklyDone > weeklyGoal) {
-                    weeklyDone = weeklyGoal
-                }
-
-                val weeklyProgress = if (weeklyGoal > 0) {
-                    (weeklyDone.toFloat() / weeklyGoal).coerceIn(0f, 1f)
-                } else 0f
-
-                entity.toHabitData().copy(
-                    isCompletedToday = entity.id in completedIds,
-                    weeklyDone = weeklyDone,
-                    weeklyProgress = weeklyProgress
-                )
-            }
-
-            _uiState.update { state ->
-                state.copy(allHabits = updatedHabits)
-            }
-            calculateStats(updatedHabits)
         }
     }
 
@@ -421,14 +283,39 @@ class HabitsViewModel @Inject constructor(
     }
 
     fun onIncrementQuestProgress(questId: String) {
+        val state = _uiState.value
+        val today = LocalDate.now()
+        val quest = state.quests.firstOrNull { it.id == questId } ?: return
+        if (state.questDate != today) {
+            refreshQuestSchedules()
+            return
+        }
+        if (questId in state.checkingInQuestIds || quest.statusOn(today) != QuestStatus.Active ||
+            quest.checkedInOn(today)
+        ) return
+        _uiState.update {
+            it.copy(
+                checkingInQuestIds = it.checkingInQuestIds + questId,
+                questCheckInErrors = it.questCheckInErrors - questId
+            )
+        }
         viewModelScope.launch {
-            questRepository.incrementQuestProgress(questId)
-            val updatedEntity = questRepository.getQuestById(questId)
-            _uiState.update { state ->
-                if (state.selectedQuestId == questId) {
-                    state.copy(selectedQuest = updatedEntity?.toQuestData(), questDate = LocalDate.now())
-                } else state
+            try {
+                questRepository.incrementQuestProgress(questId, today)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                _uiState.update { it.copy(questCheckInErrors = it.questCheckInErrors + questId) }
+            } finally {
+                _uiState.update { it.copy(checkingInQuestIds = it.checkingInQuestIds - questId) }
             }
+        }
+    }
+
+    fun onRunQuestAgain(quest: QuestData) {
+        onQuestDetailDismiss()
+        _uiState.update {
+            it.copy(showCreateQuestPanel = true, questTemplate = quest, questSaveError = null)
         }
     }
 
@@ -439,8 +326,8 @@ class HabitsViewModel @Inject constructor(
         }
     }
 
-    fun onHabitCreateClick() {
-        _uiState.update { it.copy(showCreateHabitPanel = true) }
+    fun onHabitCreateClick(lifestyleId: String? = null) {
+        _uiState.update { it.copy(showCreateHabitPanel = true, newHabitLifestyleId = lifestyleId) }
     }
 
     fun onLifestyleCreateClick() {
@@ -448,11 +335,11 @@ class HabitsViewModel @Inject constructor(
     }
 
     fun onQuestCreateClick() {
-        _uiState.update { it.copy(showCreateQuestPanel = true, questSaveError = null) }
+        _uiState.update { it.copy(showCreateQuestPanel = true, questTemplate = null, questSaveError = null) }
     }
 
     fun onDismissCreateHabitPanel() {
-        _uiState.update { it.copy(showCreateHabitPanel = false) }
+        _uiState.update { it.copy(showCreateHabitPanel = false, newHabitLifestyleId = null) }
     }
 
     fun onDismissCreateLifestylePanel() {
@@ -468,6 +355,7 @@ class HabitsViewModel @Inject constructor(
             if (it.isSavingQuest) it else it.copy(
                 showCreateQuestPanel = false,
                 editingQuest = null,
+                questTemplate = null,
                 questSaveError = null
             )
         }
@@ -512,6 +400,7 @@ class HabitsViewModel @Inject constructor(
                         isSavingQuest = false,
                         showCreateQuestPanel = false,
                         editingQuest = null,
+                        questTemplate = null,
                         selectedQuest = if (it.selectedQuestId == saved.id) saved.toQuestData() else it.selectedQuest
                     )
                 }
@@ -525,16 +414,39 @@ class HabitsViewModel @Inject constructor(
 
     private fun loadData() {
         viewModelScope.launch {
-            habitRepository.resetWeeklyProgressIfNeeded(userId)
             lifestyleRepository.getLifestylesByUserId(userId).collect { lifestyles ->
-                _uiState.update { it ->
-                    it.copy(lifestyles = lifestyles.map { it.toLifestyleData() })
+                val mapped = lifestyles.map { it.toLifestyleData() }
+                _uiState.update { state ->
+                    state.copy(
+                        lifestyles = mapped,
+                        selectedLifestyle = mapped.firstOrNull { it.id == state.selectedLifestyleId }
+                    )
                 }
             }
         }
 
         viewModelScope.launch {
-            val today = LocalDate.now()
+            questRepository.getAllQuests(userId).collect { quests ->
+                val mapped = quests.map { it.toQuestData() }
+                _uiState.update { state ->
+                    state.copy(
+                        quests = mapped,
+                        questsLoaded = true,
+                        selectedQuest = mapped.firstOrNull { it.id == state.selectedQuestId }
+                    )
+                }
+            }
+        }
+    }
+
+    fun refreshHabitsForToday() {
+        val today = LocalDate.now()
+        if (habitsDate == today && habitDataJob?.isActive == true) return
+        habitsDate = today
+        habitDataJob?.cancel()
+        habitDataJob = viewModelScope.launch {
+            habitRepository.resetWeeklyProgressIfNeeded(userId)
+            habitRepository.refreshStreaks(userId)
             val startOfWeek = today.with(java.time.DayOfWeek.MONDAY).toString()
             val todayString = today.toString()
 
@@ -564,6 +476,7 @@ class HabitsViewModel @Inject constructor(
 
                     entity.toHabitData().copy(
                         isCompletedToday = entity.id in completedIds,
+                        isScheduledToday = isScheduledDay(entity, today),
                         weeklyDone = weeklyDone,
                         weeklyProgress = weeklyProgress
                     )
@@ -571,18 +484,6 @@ class HabitsViewModel @Inject constructor(
             }.collect { allHabits ->
                 _uiState.update { it.copy(allHabits = allHabits) }
                 calculateStats(allHabits)
-            }
-        }
-
-        viewModelScope.launch {
-            questRepository.getAllQuests(userId).collect { quests ->
-                val mapped = quests.map { it.toQuestData() }
-                _uiState.update { state ->
-                    state.copy(
-                        quests = mapped,
-                        selectedQuest = mapped.firstOrNull { it.id == state.selectedQuestId }
-                    )
-                }
             }
         }
     }
