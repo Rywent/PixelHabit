@@ -7,10 +7,11 @@ import androidx.room.Query
 import com.rywent.pixelhabit.data.local.entity.HabitCompletionEntity
 import kotlinx.coroutines.flow.Flow
 
+data class DailyCompletionCount(val date: String, val count: Int)
+
 @Dao
 interface HabitCompletionDao {
 
-    // insert marker
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertCompletion(completion: HabitCompletionEntity)
 
@@ -31,11 +32,9 @@ interface HabitCompletionDao {
         postponeReason: String? = null
     )
 
-    // get all completion for habit
     @Query("select * from habit_completions where habitId = :habitId order by date desc")
     fun getCompletionsForHabit(habitId: String): Flow<List<HabitCompletionEntity>>
 
-    // get week completion
     @Query("""
     select * from habit_completions 
     where date between :startDate and :endDate 
@@ -50,25 +49,36 @@ interface HabitCompletionDao {
 """)
     fun getCompletionsBetweenFlow(startDate: String, endDate: String): Flow<List<HabitCompletionEntity>>
 
+    @Query("""
+        SELECT COUNT(*) FROM habit_completions
+        WHERE habitId = :habitId AND completed = 1 AND date BETWEEN :start AND :end
+    """)
+    suspend fun countCompletedForHabit(habitId: String, start: String, end: String): Int
 
-    // get marker for a specific day
+
     @Query("select * from habit_completions where habitId = :habitId and date = :date")
     suspend fun getCompletion(habitId: String, date: String): HabitCompletionEntity?
     @Query("select * from habit_completions")
     suspend fun getAllCompletions(): List<HabitCompletionEntity>
 
-    //get all marks for the day
+    @Query("""
+        SELECT completion.date, COUNT(*) AS count
+        FROM habit_completions AS completion
+        JOIN habits AS habit ON habit.id = completion.habitId
+        WHERE habit.userId = :userId AND completion.completed = 1
+        GROUP BY completion.date
+    """)
+    fun observeDailyCompletionCounts(userId: String): Flow<List<DailyCompletionCount>>
+
     @Query("select * from habit_completions where date = :date")
     fun getCompletionsByDate(date: String): Flow<List<HabitCompletionEntity>>
 
     @Query("select * from habit_completions where date = :date")
     suspend fun getCompletionsByDateOnce(date: String): List<HabitCompletionEntity>
 
-    // get habit history
     @Query("select * from habit_completions where habitId = :habitId order by date desc")
     fun getCompletionsByHabit(habitId: String): Flow<List<HabitCompletionEntity>>
 
-    // delete old records
     @Query("delete from habit_completions where date < :beforeDate")
     suspend fun deleteOldCompletions(beforeDate: String)
 

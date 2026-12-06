@@ -29,4 +29,7 @@ interface FocusPresetDao {
 
     @Query("DELETE FROM focus_presets WHERE id = :id")
     suspend fun deleteById(id: String)
+
+    @Query("DELETE FROM focus_presets")
+    suspend fun deleteAll()
 }

@@ -1,12 +1,10 @@
 package com.rywent.pixelhabit.data.mapper
 
-import androidx.compose.ui.graphics.Color
 import com.rywent.pixelhabit.data.local.entity.HabitEntity
 import com.rywent.pixelhabit.data.model.HabitWithCompletion
 import com.rywent.pixelhabit.presentation.components.habit.HabitData
 import com.rywent.pixelhabit.presentation.components.habit.TodayHabitData
 
-// HabitEntity to HabitData (habits list)
 fun HabitEntity.toHabitData(): HabitData {
     return HabitData(
         id = id,
@@ -19,8 +17,8 @@ fun HabitEntity.toHabitData(): HabitData {
         timeOfDayIcon = timeOfDayIconPath.toIcon(),
         customDays = customDays,
         lifestyleName = lifestyleName,
-        habitColor = Color(colorArgb.toULong()),
-        lifestyleColor = Color(lifestyleColorArgb.toULong()),
+        habitColor = colorArgb.toStoredColor(),
+        lifestyleColor = lifestyleColorArgb.toStoredColor(),
         lifestyleIcon = lifestyleIconPath?.toIcon(),
         weeklyProgress = weeklyProgress,
         weeklyDone = weeklyDone,
@@ -34,7 +32,6 @@ fun HabitEntity.toHabitData(): HabitData {
     )
 }
 
-// HabitWithCompletion to TodayHabitData
 fun HabitWithCompletion.toTodayHabitData(): TodayHabitData {
     return TodayHabitData(
         id = habit.id,
@@ -49,7 +46,6 @@ fun HabitWithCompletion.toTodayHabitData(): TodayHabitData {
     )
 }
 
-// HabitData to HabitEntity (save)
 fun HabitData.toEntity(userId: String): HabitEntity {
     return HabitEntity(
         id = id,

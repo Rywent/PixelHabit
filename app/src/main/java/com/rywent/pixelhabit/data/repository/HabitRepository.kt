@@ -1,27 +1,28 @@
 package com.rywent.pixelhabit.data.repository
 
-import androidx.room.Transaction
-import com.rywent.pixelhabit.data.local.dao.HabitCompletionDao
-import com.rywent.pixelhabit.data.local.dao.HabitDao
+import androidx.room.withTransaction
+import com.rywent.pixelhabit.data.local.AppDatabase
 import com.rywent.pixelhabit.data.local.entity.HabitCompletionEntity
 import com.rywent.pixelhabit.data.local.entity.HabitEntity
 import com.rywent.pixelhabit.data.model.HabitWithCompletion
 import com.rywent.pixelhabit.data.utils.calculateBestStreak
 import com.rywent.pixelhabit.data.utils.calculateNewStreak
-import com.rywent.pixelhabit.data.utils.calculateWeeklyDone
 import com.rywent.pixelhabit.data.utils.calculateWeeklyProgress
 import com.rywent.pixelhabit.data.utils.findPreviousScheduledDate
 import com.rywent.pixelhabit.data.utils.isHabitScheduledForDate
 import com.rywent.pixelhabit.data.utils.shouldResetWeeklyProgress
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
 
 class HabitRepository(
-    private val habitDao: HabitDao,
-    private val completionDao: HabitCompletionDao
+    private val database: AppDatabase
 ) {
+    private val habitDao = database.habitDao()
+    private val completionDao = database.habitCompletionDao()
 
     fun getHabitsForToday(userId: String, today: String): Flow<List<HabitWithCompletion>> {
         return habitDao.getHabitsForToday(userId, today)
@@ -61,53 +62,72 @@ class HabitRepository(
         return completionDao.getCompletionsBetweenFlow(startDate, endDate)
     }
 
-    @Transaction
+    fun observeDailyCompletionCounts(userId: String) = completionDao.observeDailyCompletionCounts(userId)
+
     suspend fun toggleCompletion(habitId: String, date: String, completed: Boolean) {
         try {
-            val completion = HabitCompletionEntity(
-                habitId = habitId,
-                date = date,
-                completed = completed,
-                completedAt = if (completed) System.currentTimeMillis() else null
-            )
-            completionDao.upsertCompletion(completion)
+            val completionDate = LocalDate.parse(date)
+            database.withTransaction {
+                val habit = habitDao.getHabitById(habitId) ?: return@withTransaction
+                val previous = completionDao.getCompletion(habitId, date)
+                val wasCompleted = previous?.completed == true
+                if (wasCompleted == completed && previous?.isPostponed != true) return@withTransaction
 
-            val habit = habitDao.getHabitById(habitId) ?: return
+                val now = System.currentTimeMillis()
+                val mark = previous ?: HabitCompletionEntity(habitId = habitId, date = date)
+                completionDao.upsertCompletion(
+                    mark.copy(
+                        completed = completed,
+                        completedAt = if (completed) now else null,
+                        isPostponed = false,
+                        postponeReason = null
+                    )
+                )
 
-            val newDone = calculateWeeklyDone(habit.weeklyDone, completed)
-            val newProgress = calculateWeeklyProgress(newDone, habit.weeklyGoal)
+                val today = LocalDate.now()
+                val newDone = completionDao.countCompletedForHabit(
+                    habitId,
+                    start = today.with(DayOfWeek.MONDAY).toString(),
+                    end = today.toString()
+                )
+                val newProgress = calculateWeeklyProgress(newDone, habit.weeklyGoal)
+                habitDao.updateProgress(habitId, newProgress, newDone, now)
 
-            habitDao.updateProgress(habitId, newProgress, newDone, System.currentTimeMillis())
-
-            if (completed) {
-                val previousScheduledDate = findPreviousScheduledDate(habit, LocalDate.parse(date))
-                val prevCompletion = if (previousScheduledDate != null) {
-                    completionDao.getCompletion(habitId, previousScheduledDate.toString())
-                } else null
-
-                val newStreak = calculateNewStreak(habit.currentStreak, prevCompletion?.completed == true)
-                val newBest = calculateBestStreak(newStreak, habit.bestStreak)
-                habitDao.updateStreak(habitId, newStreak, newBest, System.currentTimeMillis())
-            } else {
-                val newStreak = calculateCurrentStreak(habitId, date, habit)
-                habitDao.updateStreak(habitId, newStreak, habit.bestStreak, System.currentTimeMillis())
+                if (completed) {
+                    val previousScheduledDate = findPreviousScheduledDate(habit, completionDate)
+                    val previousMark = previousScheduledDate?.let {
+                        completionDao.getCompletion(habitId, it.toString())
+                    }
+                    val newStreak = calculateNewStreak(habit.currentStreak, previousMark?.completed == true)
+                    val newBest = calculateBestStreak(newStreak, habit.bestStreak)
+                    habitDao.updateStreak(habitId, newStreak, newBest, now)
+                } else {
+                    val newStreak = calculateCurrentStreak(habitId, date, habit)
+                    habitDao.updateStreak(habitId, newStreak, habit.bestStreak, now)
+                }
             }
-
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             e.printStackTrace()
         }
     }
+
     suspend fun postponeHabit(habitId: String, date: String, reason: String?, isPostponed: Boolean = true) {
         try {
-            val completion = HabitCompletionEntity(
-                habitId = habitId,
-                date = date,
-                completed = false,
-                isPostponed = isPostponed,
-                postponeReason = if (isPostponed) reason else null,
-                completedAt = null
-            )
-            completionDao.upsertCompletion(completion)
+            database.withTransaction {
+                val existing = completionDao.getCompletion(habitId, date)
+                if (existing?.completed == true || (existing == null && !isPostponed)) return@withTransaction
+                val mark = existing ?: HabitCompletionEntity(habitId = habitId, date = date)
+                completionDao.upsertCompletion(
+                    mark.copy(
+                        isPostponed = isPostponed,
+                        postponeReason = if (isPostponed) reason else null
+                    )
+                )
+            }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             e.printStackTrace()
         }

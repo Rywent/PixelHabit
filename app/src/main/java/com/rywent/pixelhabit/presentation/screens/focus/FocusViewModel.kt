@@ -253,7 +253,9 @@ class FocusViewModel @Inject constructor(
     private fun onTimerFinished(completed: Boolean) {
         clearSessionPrefs()
         val s = _uiState.value
-        val actual = (s.totalSeconds - s.remainingSeconds).coerceAtLeast(1)
+        val actual = if (completed) s.totalSeconds else {
+            (s.totalSeconds - s.remainingSeconds).coerceAtLeast(1)
+        }
         val started = if (s.sessionStartedAt > 0) s.sessionStartedAt
         else System.currentTimeMillis() - actual * 1000L
 

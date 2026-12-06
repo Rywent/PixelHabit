@@ -9,12 +9,14 @@ import com.rywent.pixelhabit.data.utils.BackupManager
 import com.rywent.pixelhabit.presentation.screens.settings.components.ExportState
 import com.rywent.pixelhabit.presentation.screens.settings.components.ImportState
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.json.JSONObject
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @HiltViewModel
@@ -28,7 +30,7 @@ class SettingsViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
-    private var pendingBackupContent: String? = null
+    private var pendingBackup: BackupManager.BackupSnapshot? = null
 
 
     init {
@@ -78,34 +80,31 @@ class SettingsViewModel @Inject constructor(
 
     fun importData(uri: Uri) {
         viewModelScope.launch {
+            pendingBackup = null
             _uiState.update { it.copy(importState = ImportState.Loading) }
 
             try {
-                val content = application.contentResolver
-                    .openInputStream(uri)?.bufferedReader()
-                    ?.use { it.readText() }
-                    ?: throw Exception("Could not read file")
-
-                pendingBackupContent = content
-
-                val jsonObject = JSONObject(content)
-                val backupSummary = parseBackupJson(jsonObject, content)
-
-                _uiState.update {
-                    it.copy(importState = ImportState.ReadyForImport(backupSummary))
+                val (backup, summary) = withContext(Dispatchers.IO) {
+                    val content = application.contentResolver.openInputStream(uri)
+                        ?.bufferedReader()?.use { it.readText() }
+                        ?: error("Could not read the backup file.")
+                    val backup = backupManager.parseBackup(content)
+                    backup to backup.toSummary()
                 }
-
+                pendingBackup = backup
+                _uiState.update { it.copy(importState = ImportState.ReadyForImport(summary)) }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                e.printStackTrace()
                 _uiState.update {
                     it.copy(importState = ImportState.Error(e.localizedMessage ?: "Failed to read file"))
                 }
-                pendingBackupContent = null
             }
         }
     }
 
     fun cancelImport() {
+        pendingBackup = null
         _uiState.update { it.copy(importState = ImportState.Idle) }
     }
 
@@ -117,148 +116,51 @@ class SettingsViewModel @Inject constructor(
         _uiState.update { it.copy(showAboutSheet = false) }
     }
 
-    private fun parseBackupJson(jsonObject: JSONObject, rawJson: String): BackupSummary {
-        val metadata = BackupMetadata(
-            version = jsonObject.optInt("version", 1),
-            exportDate = jsonObject.optLong("exportDate", 0)
-        )
-
-        // Users
-        val users = mutableListOf<BackupUser>()
-        val usersArray = jsonObject.optJSONArray("users")
-        if (usersArray != null) {
-            for (i in 0 until usersArray.length()) {
-                val user = usersArray.getJSONObject(i)
-                users.add(
-                    BackupUser(
-                        id = user.getString("id"),
-                        name = user.getString("name"),
-                        currentStreak = user.optInt("currentStreak", 0),
-                        bestStreak = user.optInt("bestStreak", 0),
-                        createdAt = user.optLong("createdAt", 0),
-                        lastActiveAt = user.optLong("lastActiveAt", 0)
-                    )
-                )
-            }
-        }
-
-        // Lifestyles
-        val lifestyles = mutableListOf<BackupLifestyle>()
-        val lifestylesArray = jsonObject.optJSONArray("lifestyles")
-        if (lifestylesArray != null) {
-            for (i in 0 until lifestylesArray.length()) {
-                val ls = lifestylesArray.getJSONObject(i)
-                lifestyles.add(
-                    BackupLifestyle(
-                        id = ls.getString("id"),
-                        name = ls.getString("name"),
-                        description = ls.optString("description", ""),
-                        iconPath = ls.getString("iconPath"),
-                        category = ls.getString("category"),
-                        isActive = ls.optBoolean("isActive", true)
-                    )
-                )
-            }
-        }
-
-        // Habits
-        val habits = mutableListOf<BackupHabit>()
-        val habitsArray = jsonObject.optJSONArray("habits")
-        if (habitsArray != null) {
-            for (i in 0 until habitsArray.length()) {
-                val habit = habitsArray.getJSONObject(i)
-                habits.add(
-                    BackupHabit(
-                        id = habit.getString("id"),
-                        name = habit.getString("name"),
-                        description = habit.optString("description", ""),
-                        frequency = habit.getString("frequency"),
-                        timeOfDay = habit.getString("timeOfDay"),
-                        currentStreak = habit.optInt("currentStreak", 0),
-                        bestStreak = habit.optInt("bestStreak", 0),
-                        weeklyDone = habit.optInt("weeklyDone", 0),
-                        weeklyGoal = habit.optInt("weeklyGoal", 0),
-                        lifestyleName = habit.optString("lifestyleName").ifBlank { null }
-                    )
-                )
-            }
-        }
-
-        // Completions grouped by date
-        val completionsMap = mutableMapOf<String, Int>()
-        val completionsArray = jsonObject.optJSONArray("habitCompletions")
-        if (completionsArray != null) {
-            for (i in 0 until completionsArray.length()) {
-                val completion = completionsArray.getJSONObject(i)
-                val date = completion.optString("date", "Unknown")
-                val completed = completion.optBoolean("completed", false)
-                if (completed) {
-                    completionsMap[date] = completionsMap.getOrDefault(date, 0) + 1
-                }
-            }
-        }
-
-        val completions = completionsMap.map { BackupCompletion(it.key, it.value) }
-            .sortedByDescending { it.date }
-
-        // Quests
-        val quests = mutableListOf<BackupQuest>()
-        val questsArray = jsonObject.optJSONArray("quests")
-        if (questsArray != null) {
-            for (i in 0 until questsArray.length()) {
-                val quest = questsArray.getJSONObject(i)
-                quests.add(
-                    BackupQuest(
-                        id = quest.getString("id"),
-                        name = quest.getString("name"),
-                        description = quest.optString("description", ""),
-                        totalDays = quest.getInt("totalDays"),
-                        currentDay = quest.getInt("currentDay"),
-                        daysLeft = quest.getInt("daysLeft"),
-                        isCompleted = quest.getBoolean("isCompleted"),
-                        completionPercent = quest.optDouble("completionPercent", 0.0).toFloat()
-                    )
-                )
-            }
-        }
-
-        return BackupSummary(
-            metadata = metadata,
-            users = users,
-            lifestyles = lifestyles,
-            habits = habits,
-            completions = completions,
-            quests = quests,
-            rawJson = rawJson
-        )
-    }
+    private fun BackupManager.BackupSnapshot.toSummary() = BackupSummary(
+        metadata = BackupMetadata(version, exportDate),
+        users = users.map {
+            BackupUser(it.id, it.name, it.currentStreak, it.bestStreak, it.createdAt, it.lastActiveAt)
+        },
+        lifestyles = lifestyles.map {
+            BackupLifestyle(it.id, it.name, it.description, it.iconPath, it.category, it.isActive)
+        },
+        habits = habits.map {
+            BackupHabit(
+                it.id, it.name, it.description, it.frequency, it.timeOfDay, it.currentStreak,
+                it.bestStreak, it.weeklyDone, it.weeklyGoal, it.lifestyleName.ifBlank { null }
+            )
+        },
+        completions = completions.filter { it.completed }
+            .groupingBy { it.date }.eachCount()
+            .map { (date, count) -> BackupCompletion(date, count) }
+            .sortedByDescending { it.date },
+        quests = quests.map {
+            BackupQuest(
+                it.id, it.name, it.description, it.totalDays, it.currentDay, it.daysLeft,
+                it.isCompleted, it.completionPercent
+            )
+        },
+        focusSessionCount = focusSessions.size,
+        focusPresetCount = focusPresets.size
+    )
 
     fun applyImport() {
+        val backup = pendingBackup ?: return
+        pendingBackup = null
+        _uiState.update { it.copy(importState = ImportState.Loading) }
+
         viewModelScope.launch {
-            val content = pendingBackupContent ?: return@launch
-
-            _uiState.update { it.copy(importState = ImportState.Loading) }
-
-            try {
-                val result = backupManager.importFromJson(content)
-
-                _uiState.update {
-                    if (result.success) {
-                        it.copy(importState = ImportState.Success)
-                    } else {
-                        it.copy(importState = ImportState.Error(result.message))
-                    }
-                }
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(importState = ImportState.Error(e.localizedMessage ?: "Import failed"))
-                }
+            val result = backupManager.restore(backup)
+            val state = if (result.success) ImportState.Success else ImportState.Error(result.message)
+            _uiState.update { it.copy(importState = state) }
+            if (result.success) {
+                loadSettings()
             }
 
-            pendingBackupContent = null
-
             kotlinx.coroutines.delay(4000)
-            _uiState.update { it.copy(importState = ImportState.Idle) }
+            _uiState.update {
+                if (it.importState == state) it.copy(importState = ImportState.Idle) else it
+            }
         }
     }
 

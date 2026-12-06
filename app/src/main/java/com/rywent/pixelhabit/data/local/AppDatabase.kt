@@ -30,7 +30,7 @@ import com.rywent.pixelhabit.data.local.entity.UserEntity
         FocusSessionEntity::class,
         FocusPresetEntity::class
     ],
-    version = 1,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -46,18 +46,16 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun questDao(): QuestDao
 
     companion object {
+        fun builder(context: Context): Builder<AppDatabase> =
+            Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "pixelhabit_db")
+                .addMigrations(Migration1To2, Migration2To3)
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
         fun  getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this){
-                val instance = Room.databaseBuilder(
-                    context.applicationContext,
-                    AppDatabase::class.java,
-                    "pixelhabit_db"
-                )
-                    .fallbackToDestructiveMigration(false)
-                    .build()
+                val instance = INSTANCE ?: builder(context).build()
                 INSTANCE = instance
                 instance
             }

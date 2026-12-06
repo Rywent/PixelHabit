@@ -1,7 +1,6 @@
 package com.rywent.pixelhabit.di
 
 import android.content.Context
-import androidx.room.Room
 import com.rywent.pixelhabit.data.local.AppDatabase
 import com.rywent.pixelhabit.data.local.dao.FocusPresetDao
 import com.rywent.pixelhabit.data.local.dao.FocusSessionDao
@@ -25,13 +24,7 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun providerDatabase(@ApplicationContext context: Context) : AppDatabase {
-        return Room.databaseBuilder(
-            context,
-            AppDatabase::class.java,
-            "pixelhabit_db"
-        )
-            .fallbackToDestructiveMigration(false)
-            .build()
+        return AppDatabase.builder(context).build()
     }
 
     @Provides

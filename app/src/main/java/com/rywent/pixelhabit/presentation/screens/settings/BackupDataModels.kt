@@ -1,4 +1,3 @@
-// presentation/screens/settings/BackupDataModels.kt
 package com.rywent.pixelhabit.presentation.screens.settings
 
 import java.text.SimpleDateFormat
@@ -69,7 +68,8 @@ data class BackupSummary(
     val habits: List<BackupHabit>,
     val completions: List<BackupCompletion>,
     val quests: List<BackupQuest>,
-    val rawJson: String
+    val focusSessionCount: Int,
+    val focusPresetCount: Int
 ) {
     val totalUsers: Int get() = users.size
     val totalLifestyles: Int get() = lifestyles.size

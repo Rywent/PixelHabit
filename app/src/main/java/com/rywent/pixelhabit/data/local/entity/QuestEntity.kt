@@ -37,6 +37,7 @@ data class QuestEntity(
     val isFailed: Boolean = false,
     val lastCompletionDate: String? = null,
     val skippedDays: Int = 0,
+    val checkInDates: String? = null,
 
 
     val createdAt: Long = System.currentTimeMillis(),

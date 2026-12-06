@@ -1,6 +1,5 @@
 package com.rywent.pixelhabit.data.mapper
 
-import androidx.compose.ui.graphics.Color
 import com.rywent.pixelhabit.data.local.entity.LifestyleEntity
 import com.rywent.pixelhabit.presentation.screens.habits.components.LifestyleData
 
@@ -10,7 +9,7 @@ fun LifestyleEntity.toLifestyleData(): LifestyleData {
         name = name,
         description = description,
         icon = iconPath.toIcon(),
-        iconColor = Color(iconColorArgb.toULong()),
+        iconColor = iconColorArgb.toStoredColor(),
         category = category,
         createdDate = createdDate.toFormattedDate(),
         isActive = isActive

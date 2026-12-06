@@ -64,7 +64,6 @@ fun BackupPanel(
             contentPadding = PaddingValues(24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            // Header
             item {
                 Column {
                     Text(
@@ -82,7 +81,6 @@ fun BackupPanel(
                 }
             }
 
-            // Export Section
             item {
                 Card(
                     modifier = Modifier
@@ -163,7 +161,6 @@ fun BackupPanel(
                 }
             }
 
-            // Export Status
             when (val state = exportState) {
                 is ExportState.Success -> {
                     item {
@@ -191,7 +188,6 @@ fun BackupPanel(
                 )
             }
 
-            // Import Section
             item {
                 Card(
                     modifier = Modifier
@@ -281,7 +277,6 @@ fun BackupPanel(
                 }
             }
 
-            // Import Preview
             when (val state = importState) {
                 is ImportState.ReadyForImport -> {
                     item {
@@ -605,6 +600,14 @@ private fun BackupPreviewCard(
                         )
                     }
                 }
+            }
+
+            if (backupSummary.focusSessionCount > 0 || backupSummary.focusPresetCount > 0) {
+                Text(
+                    text = "${backupSummary.focusSessionCount} focus sessions · ${backupSummary.focusPresetCount} presets",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             Button(

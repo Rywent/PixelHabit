@@ -2,10 +2,8 @@ package com.rywent.pixelhabit.di
 
 import com.rywent.pixelhabit.data.local.dao.FocusPresetDao
 import com.rywent.pixelhabit.data.local.dao.FocusSessionDao
-import com.rywent.pixelhabit.data.local.dao.HabitCompletionDao
-import com.rywent.pixelhabit.data.local.dao.HabitDao
 import com.rywent.pixelhabit.data.local.dao.LifestyleDao
-import com.rywent.pixelhabit.data.local.dao.QuestDao
+import com.rywent.pixelhabit.data.local.AppDatabase
 import com.rywent.pixelhabit.data.local.dao.UserDao
 import com.rywent.pixelhabit.data.repository.FocusRepository
 import com.rywent.pixelhabit.data.repository.HabitRepository
@@ -24,11 +22,8 @@ object RepositoryModule {
 
     @Provides
     @Singleton
-    fun provideHabitRepository(
-        habitDao: HabitDao,
-        completionDao: HabitCompletionDao
-    ): HabitRepository {
-        return HabitRepository(habitDao, completionDao)
+    fun provideHabitRepository(database: AppDatabase): HabitRepository {
+        return HabitRepository(database)
     }
 
     @Provides
@@ -45,8 +40,8 @@ object RepositoryModule {
 
     @Provides
     @Singleton
-    fun provideQuestRepository(questDao: QuestDao): QuestRepository {
-        return QuestRepository(questDao)
+    fun provideQuestRepository(database: AppDatabase): QuestRepository {
+        return QuestRepository(database)
     }
 
     @Provides

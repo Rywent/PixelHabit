@@ -7,7 +7,18 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 fun isHabitScheduledForDate(habit: HabitEntity, date: String, dayOfWeek: String): Boolean {
-    return habit.customDays?.split(",")?.contains(dayOfWeek) == true
+    val customDays = habit.customDays
+    if (!customDays.isNullOrBlank()) {
+        return customDays.split(",").any { it.trim() == dayOfWeek }
+    }
+
+    return when (habit.frequency) {
+        "Every day" -> true
+        "Weekdays" -> dayOfWeek in listOf("Mon", "Tue", "Wed", "Thu", "Fri")
+        "Weekends" -> dayOfWeek in listOf("Sat", "Sun")
+        "Every other day" -> dayOfWeek in listOf("Mon", "Wed", "Fri", "Sun")
+        else -> false
+    }
 }
 
 fun findPreviousScheduledDate(habit: HabitEntity, fromDate: LocalDate): LocalDate? {
@@ -37,14 +48,6 @@ fun shouldResetWeeklyProgress(habit: HabitEntity, today: LocalDate): Boolean {
         .toLocalDate()
 
     return lastUpdate.isBefore(startOfWeek)
-}
-
-fun calculateWeeklyDone(currentDone: Int, completed: Boolean): Int {
-    return if (completed) {
-        currentDone + 1
-    } else {
-        maxOf(0, currentDone - 1)
-    }
 }
 
 fun calculateWeeklyProgress(weeklyDone: Int, weeklyGoal: Int): Float {
