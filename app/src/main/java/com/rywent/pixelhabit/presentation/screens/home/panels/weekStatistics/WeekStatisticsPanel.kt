@@ -62,12 +62,13 @@ import java.util.Locale
 @Composable
 internal fun WeekStatisticsPanel(
     navController: NavController,
+    initialPeriod: StatisticsPeriod = StatisticsPeriod.THIS_WEEK,
     viewModel: StatisticsViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val periods = StatisticsPeriod.entries
-    val pagerState = rememberPagerState(initialPage = StatisticsPeriod.THIS_WEEK.ordinal) {
+    val pagerState = rememberPagerState(initialPage = initialPeriod.ordinal) {
         periods.size
     }
 

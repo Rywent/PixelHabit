@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
+import androidx.navigation.navArgument
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.rywent.pixelhabit.presentation.screens.home.HomeScreen
@@ -26,6 +27,7 @@ import com.rywent.pixelhabit.presentation.screens.focus.FocusScreen
 import com.rywent.pixelhabit.presentation.screens.habits.HabitsScreen
 import androidx.compose.ui.unit.IntOffset
 import com.rywent.pixelhabit.presentation.screens.home.panels.weekStatistics.WeekStatisticsPanel
+import com.rywent.pixelhabit.presentation.screens.home.panels.weekStatistics.StatisticsPeriod
 import com.rywent.pixelhabit.presentation.screens.settings.SettingsScreen
 
 private const val BOTTOM_NAV_TRANSITION_DURATION = 350
@@ -191,13 +193,18 @@ fun AppNavigation(
         }
 
         composable(
-            route = Screen.WeekStatistics.route,
+            route = Screen.WeekStatistics.routePattern,
+            arguments = listOf(navArgument(Screen.WeekStatistics.PERIOD) {
+                defaultValue = StatisticsPeriod.THIS_WEEK.name
+            }),
             enterTransition = { settingsEnterTransition() },
             exitTransition = { settingsExitTransition() },
             popEnterTransition = { settingsPopEnterTransition() },
             popExitTransition = { settingsPopExitTransition() }
-        ) {
-            WeekStatisticsPanel(navController)
+        ) { entry ->
+            val requestedPeriod = entry.arguments?.getString(Screen.WeekStatistics.PERIOD)
+            val period = StatisticsPeriod.entries.firstOrNull { it.name == requestedPeriod } ?: StatisticsPeriod.THIS_WEEK
+            WeekStatisticsPanel(navController, initialPeriod = period)
         }
 
 

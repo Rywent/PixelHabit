@@ -8,7 +8,12 @@ sealed class Screen(val route: String){
     object Habits : Screen("habits")
 
     object Settings : Screen("settings")
-    object WeekStatistics : Screen("week_statistics")
+    object WeekStatistics : Screen("week_statistics") {
+        const val PERIOD = "period"
+        val routePattern = "$route?$PERIOD={$PERIOD}"
+
+        fun forPeriod(period: String) = "$route?$PERIOD=$period"
+    }
 
     object AboutVersions : Screen("about")
 

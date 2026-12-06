@@ -21,23 +21,34 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.rywent.pixelhabit.notifications.habit.HabitNotificationScheduler
 import com.rywent.pixelhabit.notifications.motivation.MotivationNotificationScheduler
 import com.rywent.pixelhabit.presentation.components.MainBottomNavigationBar
 import com.rywent.pixelhabit.presentation.navigation.AppNavigation
+import com.rywent.pixelhabit.presentation.navigation.Screen
 import com.rywent.pixelhabit.presentation.navigation.isMainRoute
 import com.rywent.pixelhabit.presentation.screens.focus.FocusImmersiveHolder
+import com.rywent.pixelhabit.presentation.screens.home.panels.weekStatistics.StatisticsPeriod
 import com.rywent.pixelhabit.ui.theme.PixelHabitTheme
+import com.rywent.pixelhabit.ui.theme.AppearancePreferences
+import com.rywent.pixelhabit.widgets.HabitWidgetDestination
 import dagger.hilt.android.AndroidEntryPoint
 import androidx.core.net.toUri
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -47,6 +58,9 @@ class MainActivity : ComponentActivity() {
     lateinit var habitNotificationScheduler: HabitNotificationScheduler
     @Inject
     lateinit var motivationNotificationScheduler: MotivationNotificationScheduler
+    @Inject
+    lateinit var appearance: AppearancePreferences
+    private val widgetDestination = MutableStateFlow<HabitWidgetDestination?>(null)
 
     companion object {
         private const val TAG = "MainActivity"
@@ -67,13 +81,22 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        readWidgetDestination(intent)
 
         requestNotificationPermission()
         lifecycleScope.launch { habitNotificationScheduler.refreshHabitReminders() }
         lifecycleScope.launch { motivationNotificationScheduler.refreshNotifications() }
 
         setContent {
-            PixelHabitTheme {
+            val themeMode by appearance.themeMode.collectAsStateWithLifecycle()
+            val darkTheme = themeMode.isDark(isSystemInDarkTheme())
+            SideEffect {
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !darkTheme
+                    isAppearanceLightNavigationBars = !darkTheme
+                }
+            }
+            PixelHabitTheme(darkTheme = darkTheme) {
                 val navController = rememberNavController()
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = navBackStackEntry?.destination?.route
@@ -117,9 +140,36 @@ class MainActivity : ComponentActivity() {
                         navController = navController,
                         paddingValues = innerPadding
                     )
+                    LaunchedEffect(navController) {
+                        widgetDestination.filterNotNull().collect { destination ->
+                            widgetDestination.value = null
+                            val route = when (destination) {
+                                HabitWidgetDestination.Streak -> Screen.Home.route
+                                HabitWidgetDestination.Week -> Screen.WeekStatistics.route
+                                HabitWidgetDestination.Activity ->
+                                    Screen.WeekStatistics.forPeriod(StatisticsPeriod.THIS_MONTH.name)
+                            }
+                            navController.navigate(route) {
+                                popUpTo(Screen.Home.route) {}
+                                launchSingleTop = true
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        readWidgetDestination(intent)
+    }
+
+    private fun readWidgetDestination(intent: Intent) {
+        val destination = HabitWidgetDestination.fromAction(intent.action) ?: return
+        widgetDestination.value = destination
+        intent.action = null
     }
 
     private fun requestNotificationPermission() {

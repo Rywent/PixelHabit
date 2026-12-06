@@ -8,6 +8,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -15,9 +17,11 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -26,6 +30,7 @@ import androidx.navigation.NavController
 import com.rywent.pixelhabit.presentation.screens.about.AboutBottomSheet
 import com.rywent.pixelhabit.presentation.screens.about.AboutScreen
 import com.rywent.pixelhabit.presentation.screens.settings.components.BackupPanel
+import com.rywent.pixelhabit.ui.theme.ThemeMode
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -35,7 +40,9 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     var showBackupPanel by remember { mutableStateOf(false) }
+    var showThemeSheet by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
 
     val importLauncher = rememberLauncherForActivityResult(
@@ -133,6 +140,15 @@ fun SettingsScreen(
             }
 
             item {
+                SettingsOption(
+                    icon = Icons.Default.Palette,
+                    title = "App theme",
+                    subtitle = themeMode.label,
+                    onClick = { showThemeSheet = true }
+                )
+            }
+
+            item {
                 SettingsBackupOption(
                     onClick = { showBackupPanel = true }
                 )
@@ -152,6 +168,17 @@ fun SettingsScreen(
         AboutScreen({viewModel.onDismissAbout()})
     }
 
+    if (showThemeSheet) {
+        ThemeSettingsSheet(
+            selected = themeMode,
+            onDismiss = { showThemeSheet = false },
+            onSelect = { mode ->
+                viewModel.setThemeMode(mode)
+                showThemeSheet = false
+            }
+        )
+    }
+
     BackupPanel(
         isVisible = showBackupPanel,
         onDismiss = { showBackupPanel = false },
@@ -162,6 +189,46 @@ fun SettingsScreen(
         onApplyImport = { viewModel.applyImport() },
         onCancelImport = { viewModel.cancelImport() }
     )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ThemeSettingsSheet(selected: ThemeMode, onDismiss: () -> Unit, onSelect: (ThemeMode) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = colors.surfaceContainerLow,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 20.dp)
+                .selectableGroup(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text("App theme", Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.titleLarge)
+            for (mode in ThemeMode.entries) {
+                val checked = mode == selected
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (checked) colors.secondaryContainer else colors.surfaceContainerHigh,
+                    contentColor = if (checked) colors.onSecondaryContainer else colors.onSurface
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .selectable(checked, role = Role.RadioButton, onClick = { onSelect(mode) })
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        RadioButton(selected = checked, onClick = null)
+                        Text(mode.label, style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

@@ -10,6 +10,8 @@ import com.rywent.pixelhabit.notifications.habit.HabitNotificationScheduler
 import com.rywent.pixelhabit.notifications.motivation.MotivationNotificationScheduler
 import com.rywent.pixelhabit.presentation.screens.settings.components.ExportState
 import com.rywent.pixelhabit.presentation.screens.settings.components.ImportState
+import com.rywent.pixelhabit.ui.theme.AppearancePreferences
+import com.rywent.pixelhabit.ui.theme.ThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -27,12 +29,16 @@ class SettingsViewModel @Inject constructor(
     private val backupManager: BackupManager,
     private val userRepository: UserRepository,
     private val habitNotificationScheduler: HabitNotificationScheduler,
-    private val motivationNotificationScheduler: MotivationNotificationScheduler
+    private val motivationNotificationScheduler: MotivationNotificationScheduler,
+    private val appearance: AppearancePreferences
 ) : ViewModel() {
 
     private val userId = "default_user"
     private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
+    val themeMode = appearance.themeMode
+
+    fun setThemeMode(mode: ThemeMode) = appearance.setThemeMode(mode)
 
     private var pendingBackup: BackupManager.BackupSnapshot? = null
 
@@ -63,7 +69,6 @@ class SettingsViewModel @Inject constructor(
             motivationNotificationScheduler.refreshNotifications()
         }
     }
-
 
     fun exportData() {
         viewModelScope.launch {

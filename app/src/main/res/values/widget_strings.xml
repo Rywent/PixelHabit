@@ -1,0 +1,29 @@
+<resources>
+    <string name="widget_streak_title">Streak</string>
+    <string name="widget_week_title">Week Statistics</string>
+    <string name="widget_activity_title">Activity Heatmap</string>
+    <string name="widget_activity_heading">Activity</string>
+    <string name="widget_streak_description">See your current streak and what is left today.</string>
+    <string name="widget_week_description">See completed habits from Monday to Sunday.</string>
+    <string name="widget_activity_description">See 16 weeks of habit activity at a glance.</string>
+    <string name="widget_placeholder">—</string>
+    <plurals name="widget_days">
+        <item quantity="one">day</item>
+        <item quantity="other">days</item>
+    </plurals>
+    <string name="widget_completed_this_week">done this week</string>
+    <plurals name="widget_active_days">
+        <item quantity="one">active day</item>
+        <item quantity="other">active days</item>
+    </plurals>
+    <string name="widget_no_habits_due">Nothing due today</string>
+    <string name="widget_streak_secured">Today secured</string>
+    <string name="widget_streak_remaining">%1$d more today</string>
+    <string name="widget_streak_progress">%1$d out of %2$d needed for today’s streak</string>
+    <string name="widget_week_summary">%1$d habits completed this week</string>
+    <plurals name="widget_heatmap_summary">
+        <item quantity="one">%1$d active day over %2$d weeks</item>
+        <item quantity="other">%1$d active days over %2$d weeks</item>
+    </plurals>
+    <string name="widget_unavailable">Tap to open PixelHabit</string>
+</resources>
