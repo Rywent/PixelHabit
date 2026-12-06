@@ -1,6 +1,58 @@
 {
   "versions": [
     {
+      "version": "0.1.1",
+      "releaseDate": "December 6, 2026",
+      "sections": [
+        {
+          "header": "Features",
+          "icon": "star",
+          "items": [
+            {
+              "title": "Focus Sessions",
+              "description": "Use Pomodoro, Deep Work, Flow or a custom preset. Choose a background sound, link a habit and see how much time you spent focusing."
+            },
+            {
+              "title": "Interactive Statistics",
+              "description": "Drag across the completion chart to compare dates with the previous period. Explore monthly activity and find your best week."
+            },
+            {
+              "title": "Quest Check-ins",
+              "description": "Check in once a day and see your progress on a calendar. Choose strict rules or let the finish date move when you miss a day."
+            }
+          ]
+        },
+        {
+          "header": "Improvements",
+          "icon": "upgrade",
+          "items": [
+            {
+              "title": "Quest Preview and Editing",
+              "description": "Preview the card that will appear in Habits and edit quest details while keeping your check-ins and original rules."
+            },
+            {
+              "title": "Backup and Restore",
+              "description": "Backups include Focus sessions, custom presets, postponed habits, and quest check-ins. Files are checked before restore."
+            }
+          ]
+        },
+        {
+          "header": "Fixes",
+          "icon": "bug_report",
+          "items": [
+            {
+              "title": "Habit Reminders",
+              "description": "Reminders respect the selected time in both 12-hour and 24-hour formats and are rescheduled after changes to the device clock."
+            },
+            {
+              "title": "Progress and Upgrades",
+              "description": "Repeated taps no longer count the same habit or quest check-in twice. Database upgrades keep your existing history."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.1.0",
       "releaseDate": "June 13, 2026",
       "sections": [

@@ -31,14 +31,12 @@ fun TabSwitcher(
     val scope = rememberCoroutineScope()
     val previousSelectedIndex = remember { mutableIntStateOf(selectedIndex) }
 
-    // Автопрокрутка к выбранному табу
     LaunchedEffect(selectedIndex) {
         if (selectedIndex != previousSelectedIndex.intValue) {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         }
         previousSelectedIndex.intValue = selectedIndex
 
-        // Прокручиваем так, чтобы выбранный элемент был виден
         listState.animateScrollToItem(
             index = selectedIndex,
             scrollOffset = 0

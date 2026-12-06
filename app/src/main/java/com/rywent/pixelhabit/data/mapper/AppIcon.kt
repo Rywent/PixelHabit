@@ -1,4 +1,3 @@
-// data/mapper/AppIcon.kt
 package com.rywent.pixelhabit.data.mapper
 
 import androidx.compose.material.icons.Icons

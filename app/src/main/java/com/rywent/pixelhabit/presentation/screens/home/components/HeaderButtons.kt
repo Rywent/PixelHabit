@@ -27,6 +27,7 @@ import com.rywent.pixelhabit.ui.theme.adaptiveShadowColor
 
 @Composable
 fun HeaderButtons(
+    version: String?,
     onClickSettings: () -> Unit,
     onClickAppVersion: () -> Unit,
     modifier: Modifier = Modifier
@@ -61,7 +62,7 @@ fun HeaderButtons(
                 modifier = Modifier.size(18.dp)
             )
             Spacer(Modifier.width(8.dp))
-            Text("v0.1.0")
+            Text(version?.let { "v$it" } ?: "What’s new")
         }
 
         FilledTonalButton(

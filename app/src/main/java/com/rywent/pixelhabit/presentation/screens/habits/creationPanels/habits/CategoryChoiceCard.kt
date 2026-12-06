@@ -52,7 +52,6 @@ fun CategoryChoiceCard(
                     .fillMaxSize()
                     .padding(20.dp)
             ) {
-                // icon
                 Box(
                     modifier = Modifier
                         .size(56.dp)
@@ -70,7 +69,6 @@ fun CategoryChoiceCard(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // name
                 Text(
                     text = lifestyle.name,
                     style = MaterialTheme.typography.titleMedium,
@@ -79,7 +77,6 @@ fun CategoryChoiceCard(
                     overflow = TextOverflow.Ellipsis
                 )
 
-                // descr
                 if (lifestyle.description.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(

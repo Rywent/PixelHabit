@@ -40,7 +40,6 @@ fun FilterPanel(
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = 16.dp)
         ) {
-            // Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -67,7 +66,6 @@ fun FilterPanel(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Quick filters section
             Text(
                 text = "Quick filters",
                 fontSize = 16.sp,
@@ -143,7 +141,6 @@ fun FilterPanel(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Day of week section
             Text(
                 text = "Day of week",
                 fontSize = 16.sp,
@@ -176,7 +173,6 @@ fun FilterPanel(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Lifestyles section
             if (lifestyles.isNotEmpty()) {
                 Text(
                     text = "Lifestyles",

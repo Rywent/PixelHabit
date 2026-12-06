@@ -64,7 +64,6 @@ fun HabitInfoPanel(
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End
@@ -74,7 +73,6 @@ fun HabitInfoPanel(
                 }
             }
 
-            // Icon
             Surface(
                 modifier = Modifier.size(90.dp),
                 shape = CircleShape,
@@ -93,7 +91,6 @@ fun HabitInfoPanel(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Name
             Text(
                 text = habit.name,
                 fontSize = 24.sp,
@@ -114,7 +111,6 @@ fun HabitInfoPanel(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Statistics
             Text(
                 text = "Statistics",
                 style = MaterialTheme.typography.titleMedium,
@@ -125,7 +121,6 @@ fun HabitInfoPanel(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // CategoryCard
             CategoryCard(
                 name = habit.lifestyleName,
                 icon = habit.lifestyleIcon,
@@ -197,7 +192,6 @@ fun HabitInfoPanel(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Weekly progress
             Text(
                 text = "Weekly progress",
                 style = MaterialTheme.typography.titleMedium,
@@ -267,7 +261,6 @@ fun HabitInfoPanel(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Schedule
             Text(
                 text = "Schedule",
                 style = MaterialTheme.typography.titleMedium,
@@ -288,7 +281,6 @@ fun HabitInfoPanel(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Activity
             Text(
                 text = "Activity history",
                 style = MaterialTheme.typography.titleMedium,
@@ -320,7 +312,6 @@ fun HabitInfoPanel(
 
             Spacer(modifier = Modifier.height(32.dp))
 
-            // Info
             Text(
                 text = "Habit Information",
                 style = MaterialTheme.typography.titleMedium,
@@ -342,7 +333,6 @@ fun HabitInfoPanel(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Created
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -375,7 +365,6 @@ fun HabitInfoPanel(
                         color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
                     )
 
-                    // Last updated
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -413,7 +402,6 @@ fun HabitInfoPanel(
 
             Spacer(modifier = Modifier.height(32.dp))
 
-            // Action buttons
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -451,7 +439,6 @@ fun HabitInfoPanel(
         }
     }
 
-    // Delete dialog
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = {

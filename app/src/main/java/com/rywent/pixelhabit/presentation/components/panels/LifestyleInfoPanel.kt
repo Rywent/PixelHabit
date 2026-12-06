@@ -73,7 +73,6 @@ fun LifestyleInfoPanel(
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End
@@ -83,7 +82,6 @@ fun LifestyleInfoPanel(
                 }
             }
 
-            // Icon
             Surface(
                 modifier = Modifier.size(100.dp),
                 shape = CircleShape,
@@ -102,7 +100,6 @@ fun LifestyleInfoPanel(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Name
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = lifestyle.name,
@@ -146,7 +143,6 @@ fun LifestyleInfoPanel(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Description
             if (lifestyle.description.isNotEmpty()) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -176,7 +172,6 @@ fun LifestyleInfoPanel(
                 Spacer(modifier = Modifier.height(24.dp))
             }
 
-            // Stats
             Text(
                 text = "Lifestyle Dashboard",
                 style = MaterialTheme.typography.titleMedium,
@@ -193,7 +188,6 @@ fun LifestyleInfoPanel(
                     .height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Monthly goal
                 Card(
                     modifier = Modifier
                         .weight(1f)
@@ -258,7 +252,6 @@ fun LifestyleInfoPanel(
                     }
                 }
 
-                // Weekly progress card
                 Card(
                     modifier = Modifier
                         .weight(1f)
@@ -320,7 +313,6 @@ fun LifestyleInfoPanel(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Info
             Text(
                 text = "Lifestyle Information",
                 style = MaterialTheme.typography.titleMedium,
@@ -367,7 +359,6 @@ fun LifestyleInfoPanel(
 
             Spacer(modifier = Modifier.height(32.dp))
 
-            // Action buttons
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -410,7 +401,6 @@ fun LifestyleInfoPanel(
         }
     }
 
-    // Delete dialog
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = {

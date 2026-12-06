@@ -44,6 +44,7 @@ import com.rywent.pixelhabit.presentation.components.panels.PostponeBottomSheet
 import com.rywent.pixelhabit.presentation.components.panels.StreakPanel
 import com.rywent.pixelhabit.presentation.navigation.Screen
 import com.rywent.pixelhabit.presentation.screens.about.AboutScreen
+import com.rywent.pixelhabit.presentation.screens.about.AboutViewModel
 import com.rywent.pixelhabit.presentation.screens.home.components.AddHabitButton
 import com.rywent.pixelhabit.presentation.screens.home.components.HeaderButtons
 import com.rywent.pixelhabit.presentation.screens.home.components.NoHabitsToday
@@ -60,6 +61,8 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val aboutViewModel: AboutViewModel = hiltViewModel()
+    val aboutState by aboutViewModel.uiState.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.refreshToday()
     }
@@ -167,6 +170,7 @@ fun HomeScreen(
 
 
         HeaderButtons(
+            version = aboutState.versions.firstOrNull()?.version,
             onClickSettings = {navController.navigate(Screen.Settings.route)},
             onClickAppVersion = {viewModel.onAboutClicked()},
             modifier = Modifier
@@ -209,7 +213,7 @@ fun HomeScreen(
         }
 
         if(uiState.showAboutSheet){
-            AboutScreen(onBackPressed = viewModel::onDismissAbout)
+            AboutScreen(onBackPressed = viewModel::onDismissAbout, viewModel = aboutViewModel)
         }
 
         if (uiState.showCreateHabitPanel) {

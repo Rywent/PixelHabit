@@ -87,6 +87,14 @@ fun AboutBottomSheet(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
+                if (versions.isEmpty()) {
+                    Text(
+                        text = "Couldn’t load the release notes.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
                 versions.forEachIndexed { index, version ->
                     FeatureHeader(
                         version = version.version,

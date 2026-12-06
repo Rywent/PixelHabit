@@ -60,15 +60,7 @@ class AboutViewModel @Inject constructor(
             println("ERROR loading changelog: ${e.message}")
             println("Error type: ${e.javaClass.simpleName}")
 
-            AboutUiState(
-                versions = listOf(
-                    VersionUiState(
-                        version = "0.1.0",
-                        releaseDate = "June 13, 2026",
-                        sections = emptyList()
-                    )
-                )
-            )
+            AboutUiState()
         }
     }
 }

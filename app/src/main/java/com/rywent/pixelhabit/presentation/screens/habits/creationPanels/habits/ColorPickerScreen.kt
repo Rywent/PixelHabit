@@ -237,7 +237,6 @@ fun HsvColorPicker(
     Column(
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
-        // Hue
         Column {
             Text(
                 "Hue",
@@ -252,7 +251,6 @@ fun HsvColorPicker(
             )
         }
 
-        // Saturation
         Column {
             Text(
                 "Saturation",
@@ -267,7 +265,6 @@ fun HsvColorPicker(
             )
         }
 
-        // Value
         Column {
             Text(
                 "Value",

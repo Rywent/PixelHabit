@@ -73,7 +73,6 @@ fun HabitCard(
                         .fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // habit icon
                     Box(
                         modifier = Modifier
                             .size(64.dp)
@@ -93,9 +92,7 @@ fun HabitCard(
 
                     Spacer(modifier = Modifier.width(20.dp))
 
-                    // main content
                     Column(modifier = Modifier.weight(1f)) {
-                        // title
                         Text(
                             text = habit.name,
                             style = MaterialTheme.typography.titleMedium,
@@ -107,7 +104,6 @@ fun HabitCard(
 
                         Spacer(modifier = Modifier.height(6.dp))
 
-                        // frequency and time of day
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = habit.frequency,
@@ -134,7 +130,6 @@ fun HabitCard(
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        // tag
                         if (habit.lifestyleName.isNotEmpty()) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 habit.lifestyleIcon?.let {
@@ -158,9 +153,7 @@ fun HabitCard(
 
                     Spacer(modifier = Modifier.width(16.dp))
 
-                    // progress and streak section
                     Column(horizontalAlignment = Alignment.End) {
-                        // weekly progress ring
                         CustomCircularProgress(
                             progress = habit.weeklyProgress,
                             size = 68.dp,
@@ -169,7 +162,6 @@ fun HabitCard(
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        // current streak
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 imageVector = Icons.Rounded.LocalFireDepartment,
@@ -188,7 +180,6 @@ fun HabitCard(
                     }
                 }
 
-                // bottom section
                 if (habit.weeklyGoal > 0) {
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = 20.dp),
@@ -203,7 +194,6 @@ fun HabitCard(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // weekly progress text
                         Text(
                             text = "${habit.weeklyDone}/${habit.weeklyGoal} this week",
                             style = MaterialTheme.typography.labelMedium,
@@ -211,7 +201,6 @@ fun HabitCard(
                         )
 
                         if (habit.bestStreak > 0) {
-                            // best streak
                             Text(
                                 text = "Best • ${habit.bestStreak}d",
                                 style = MaterialTheme.typography.labelMedium,

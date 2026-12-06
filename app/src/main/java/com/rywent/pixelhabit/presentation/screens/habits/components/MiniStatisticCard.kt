@@ -57,7 +57,6 @@ fun MiniStatisticCard(
                 }
             }
 
-            // header
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelLarge,
@@ -67,7 +66,6 @@ fun MiniStatisticCard(
                 overflow = TextOverflow.Ellipsis
             )
 
-            // content
             Row(
                 verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)

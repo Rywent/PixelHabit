@@ -90,7 +90,6 @@ fun StepNameAndIcon(
 
         Spacer(modifier = Modifier.height(32.dp))
 
-        // icon
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -114,7 +113,6 @@ fun StepNameAndIcon(
 
         Spacer(modifier = Modifier.height(28.dp))
 
-        // color
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,

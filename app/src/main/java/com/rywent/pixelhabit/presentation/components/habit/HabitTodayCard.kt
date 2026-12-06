@@ -74,13 +74,11 @@ fun HabitTodayCard(
     onCheckedChange: (Boolean) -> Unit,
     onPostpone: (() -> Unit)? = null
 ) {
-    // Color scheme
     val scheme = MaterialTheme.colorScheme
     val shadowColor = adaptiveShadowColor()
     val hapticFeedback = LocalHapticFeedback.current
     val hasReachedThreshold = remember { mutableStateOf(false) }
 
-    // Swipe colors
     val leftSwipeColor = when {
         isCompleted -> scheme.errorContainer.copy(alpha = 0.4f)
         isPostponed -> scheme.primaryContainer.copy(alpha = 0.4f)
@@ -89,11 +87,9 @@ fun HabitTodayCard(
 
     val rightSwipeColor = scheme.tertiaryContainer.copy(alpha = 0.4f)
 
-    // Swipe state
     var offsetX by remember { mutableFloatStateOf(0f) }
     val swipeThreshold = 150f
 
-    // Animations
     val scaleY by animateFloatAsState(
         targetValue = when {
             isCompleted -> 0.95f
@@ -132,7 +128,6 @@ fun HabitTodayCard(
             .height(cardHeight)
             .clip(RoundedCornerShape(30.dp))
     ) {
-        // Left swipe background
         if (offsetX < -10f) {
             Box(
                 modifier = Modifier
@@ -158,7 +153,6 @@ fun HabitTodayCard(
             }
         }
 
-        // Right swipe background
         if (offsetX > 10f && isRightSwipeEnabled) {
             Box(
                 modifier = Modifier
@@ -176,7 +170,6 @@ fun HabitTodayCard(
             }
         }
 
-        // Main card
         Row(
             modifier = Modifier
                 .fillMaxSize()
@@ -267,7 +260,6 @@ fun HabitTodayCard(
                 },
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Checkbox
             Box(
                 modifier = Modifier
                     .size(40.dp)
@@ -286,13 +278,11 @@ fun HabitTodayCard(
                 )
             }
 
-            // Name and description
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .padding(start = 12.dp, end = 8.dp)
             ) {
-                // Name
                 Text(
                     text = name,
                     style = MaterialTheme.typography.titleMedium,
@@ -308,9 +298,7 @@ fun HabitTodayCard(
                 )
                 Spacer(modifier = Modifier.height(3.dp))
 
-                // Description or Snoozed badge
                 if (isPostponed) {
-                    // Snoozed badge
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
@@ -338,7 +326,6 @@ fun HabitTodayCard(
                         )
                     }
                 } else {
-                    // Description
                     Text(
                         text = description,
                         style = MaterialTheme.typography.bodySmall,
@@ -354,7 +341,6 @@ fun HabitTodayCard(
                 }
             }
 
-            // Streak and icon
             Row(
                 modifier = Modifier
                     .width(110.dp)
@@ -362,7 +348,6 @@ fun HabitTodayCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)
             ) {
-                // Streak
                 if (streak != null) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -392,7 +377,6 @@ fun HabitTodayCard(
                     }
                 }
 
-                // Habit icon
                 if (isPostponed) {
                     Box(
                         modifier = Modifier

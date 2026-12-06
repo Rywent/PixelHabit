@@ -67,7 +67,6 @@ fun LifestyleCard(
                     .fillMaxSize()
                     .padding(16.dp)
             ) {
-                // icon and category
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -110,7 +109,6 @@ fun LifestyleCard(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Title
                 Text(
                     text = lifestyle.name,
                     style = MaterialTheme.typography.titleMedium,
@@ -120,7 +118,6 @@ fun LifestyleCard(
                     overflow = TextOverflow.Ellipsis
                 )
 
-                // Description
                 if (lifestyle.description.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
@@ -135,7 +132,6 @@ fun LifestyleCard(
 
                 Spacer(modifier = Modifier.weight(1f))
 
-                // Date
                 if (lifestyle.createdDate.isNotEmpty()) {
                     Text(
                         text = lifestyle.createdDate,
