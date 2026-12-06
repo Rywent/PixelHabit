@@ -10,19 +10,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Checklist
-import androidx.compose.material.icons.filled.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.List
 import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.Checklist
-import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -30,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.rywent.pixelhabit.presentation.navigation.Screen
-import com.rywent.pixelhabit.presentation.navigation.mainRouteIndex
 import com.rywent.pixelhabit.presentation.navigation.navigateToTopLevelSafely
 
 @Composable
@@ -59,12 +52,6 @@ fun MainBottomNavigationBar(
             icon = Icons.Outlined.Checklist,
             selectedIcon = Icons.Filled.Checklist,
             label = "Habits"
-        ),
-        BottomBarItem(
-            screen = Screen.Journal,
-            icon = Icons.Outlined.CollectionsBookmark,
-            selectedIcon = Icons.Filled.CollectionsBookmark,
-            label = "Journal"
         ),
     )
 

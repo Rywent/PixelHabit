@@ -14,6 +14,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.navigation.NavHostController
@@ -22,7 +23,6 @@ import androidx.navigation.compose.composable
 import com.rywent.pixelhabit.presentation.screens.home.HomeScreen
 import com.rywent.pixelhabit.presentation.screens.focus.FocusScreen
 import com.rywent.pixelhabit.presentation.screens.habits.HabitsScreen
-import com.rywent.pixelhabit.presentation.screens.journal.JournalScreen
 import androidx.compose.ui.unit.IntOffset
 import com.rywent.pixelhabit.presentation.screens.home.panels.weekStatistics.WeekStatisticsPanel
 import com.rywent.pixelhabit.presentation.screens.settings.SettingsScreen
@@ -146,7 +146,6 @@ fun AppNavigation(
         startDestination = Screen.Home.route,
         modifier = Modifier.padding(paddingValues)
     ) {
-        // Home
         composable(
             route = Screen.Home.route,
             enterTransition = {
@@ -177,14 +176,12 @@ fun AppNavigation(
             HomeScreen(navController, paddingValues)
         }
 
-        // Focus
         composable(
             route = Screen.Focus.route
         ) {
             FocusScreen(navController, paddingValues)
         }
 
-        // Habits
         composable(
             route = Screen.Habits.route,
             enterTransition = {
@@ -215,37 +212,6 @@ fun AppNavigation(
             HabitsScreen(navController, paddingValues)
         }
 
-        // Journal
-        composable(
-            route = Screen.Journal.route,
-            enterTransition = {
-                mainRootEnterTransition(
-                    fromRoute = initialState.destination.route,
-                    toRoute = targetState.destination.route
-                )
-            },
-            exitTransition = {
-                mainRootExitTransition(
-                    fromRoute = initialState.destination.route,
-                    toRoute = targetState.destination.route
-                )
-            },
-            popEnterTransition = {
-                mainRootEnterTransition(
-                    fromRoute = initialState.destination.route,
-                    toRoute = targetState.destination.route
-                )
-            },
-            popExitTransition = {
-                mainRootExitTransition(
-                    fromRoute = initialState.destination.route,
-                    toRoute = targetState.destination.route
-                )
-            }
-        ) {
-            JournalScreen(navController, paddingValues)
-        }
-
         composable(
             route = Screen.Settings.route,
             enterTransition = { settingsEnterTransition() },
@@ -254,6 +220,15 @@ fun AppNavigation(
             popExitTransition = { settingsPopExitTransition() }
         ) {
             SettingsScreen(navController, paddingValues)
+        }
+
+        composable("journal") {
+            LaunchedEffect(navController) {
+                navController.navigate(Screen.Home.route) {
+                    popUpTo("journal") { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
         }
 
         composable(
