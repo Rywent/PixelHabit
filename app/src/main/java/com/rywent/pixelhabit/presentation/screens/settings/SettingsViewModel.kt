@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rywent.pixelhabit.data.repository.UserRepository
 import com.rywent.pixelhabit.data.utils.BackupManager
+import com.rywent.pixelhabit.notifications.habit.HabitNotificationScheduler
 import com.rywent.pixelhabit.presentation.screens.settings.components.ExportState
 import com.rywent.pixelhabit.presentation.screens.settings.components.ImportState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -23,7 +24,8 @@ import javax.inject.Inject
 class SettingsViewModel @Inject constructor(
     private val application: Application,
     private val backupManager: BackupManager,
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val habitNotificationScheduler: HabitNotificationScheduler
 ) : ViewModel() {
 
     private val userId = "default_user"
@@ -41,6 +43,7 @@ class SettingsViewModel @Inject constructor(
         _uiState.update { it.copy(habitRemindersEnabled = enabled) }
         viewModelScope.launch {
             userRepository.updateHabitRemindersEnabled(userId, enabled)
+            habitNotificationScheduler.refreshHabitReminders()
         }
     }
 
@@ -155,6 +158,7 @@ class SettingsViewModel @Inject constructor(
             _uiState.update { it.copy(importState = state) }
             if (result.success) {
                 loadSettings()
+                habitNotificationScheduler.refreshHabitReminders()
             }
 
             kotlinx.coroutines.delay(4000)

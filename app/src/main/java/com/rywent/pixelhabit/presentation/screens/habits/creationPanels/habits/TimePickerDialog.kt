@@ -1,29 +1,37 @@
 package com.rywent.pixelhabit.presentation.screens.habits.creationPanels.habits
 
 
-import android.annotation.SuppressLint
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.rywent.pixelhabit.data.utils.parseHabitTime
+import java.time.LocalTime
+import java.util.Locale
 
-@SuppressLint("DefaultLocale")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TimePickerDialog(
     initialTime: String?,
+    defaultTime: LocalTime,
     onTimeSelected: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var is24Hour by remember { mutableStateOf(false) }
+    val parsedTime = remember(initialTime) { parseHabitTime(initialTime) }
+    var is24Hour by remember(initialTime) {
+        mutableStateOf(parsedTime != null && initialTime?.any { it.isLetter() } == false)
+    }
+    var pickerStart by remember(initialTime, defaultTime) { mutableStateOf(parsedTime ?: defaultTime) }
 
-    val timePickerState = rememberTimePickerState(
-        initialHour = initialTime?.split(":")?.getOrNull(0)?.toIntOrNull() ?: 8,
-        initialMinute = initialTime?.split(":")?.getOrNull(1)?.toIntOrNull() ?: 0,
-        is24Hour = is24Hour
-    )
+    val timePickerState = key(is24Hour) {
+        rememberTimePickerState(
+            initialHour = pickerStart.hour,
+            initialMinute = pickerStart.minute,
+            is24Hour = is24Hour
+        )
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -46,7 +54,10 @@ fun TimePickerDialog(
                     )
                     Switch(
                         checked = is24Hour,
-                        onCheckedChange = { is24Hour = it }
+                        onCheckedChange = {
+                            pickerStart = LocalTime.of(timePickerState.hour, timePickerState.minute)
+                            is24Hour = it
+                        }
                     )
                 }
 
@@ -65,7 +76,7 @@ fun TimePickerDialog(
                     val minute = timePickerState.minute
 
                     val formattedTime = if (is24Hour) {
-                        String.format("%02d:%02d", hour, minute)
+                        String.format(Locale.ROOT, "%02d:%02d", hour, minute)
                     } else {
                         val period = if (hour < 12) "AM" else "PM"
                         val hour12 = when {
@@ -73,7 +84,7 @@ fun TimePickerDialog(
                             hour > 12 -> hour - 12
                             else -> hour
                         }
-                        String.format("%d:%02d %s", hour12, minute, period)
+                        String.format(Locale.ROOT, "%d:%02d %s", hour12, minute, period)
                     }
 
                     onTimeSelected(formattedTime)

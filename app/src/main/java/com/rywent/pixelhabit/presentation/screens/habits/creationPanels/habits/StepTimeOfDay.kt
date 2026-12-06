@@ -19,6 +19,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.rywent.pixelhabit.data.utils.habitReminderTime
+import java.time.LocalTime
 data class TimeOfDayOption(
     val id: String,
     val title: String,
@@ -36,10 +38,10 @@ fun StepTimeOfDay(
 ) {
     val timeOptions = remember {
         listOf(
-            TimeOfDayOption("morning", "Morning", "After waking up", Icons.Default.WbSunny, Color(0xFFFFB300)),
-            TimeOfDayOption("afternoon", "Afternoon", "Middle of the day", Icons.Default.WbTwilight, Color(0xFF42A5F5)),
-            TimeOfDayOption("evening", "Evening", "Before bed", Icons.Default.NightlightRound, Color(0xFF7C4DFF)),
-            TimeOfDayOption("anytime", "Anytime", "Flexible time", Icons.Default.Schedule, Color(0xFF26A69A))
+            TimeOfDayOption("morning", "Morning", "Default reminder at ${habitReminderTime(null, "morning")}", Icons.Default.WbSunny, Color(0xFFFFB300)),
+            TimeOfDayOption("afternoon", "Afternoon", "Default reminder at ${habitReminderTime(null, "afternoon")}", Icons.Default.WbTwilight, Color(0xFF42A5F5)),
+            TimeOfDayOption("evening", "Evening", "Default reminder at ${habitReminderTime(null, "evening")}", Icons.Default.NightlightRound, Color(0xFF7C4DFF)),
+            TimeOfDayOption("anytime", "Anytime", "No scheduled reminder", Icons.Default.Schedule, Color(0xFF26A69A))
         )
     }
 
@@ -81,6 +83,7 @@ fun StepTimeOfDay(
     if (showTimePicker) {
         TimePickerDialog(
             initialTime = selectedSpecificTime,
+            defaultTime = habitReminderTime(null, selectedTimeOfDay) ?: LocalTime.of(8, 0),
             onTimeSelected = { time ->
                 onSpecificTimeSelected(time)
                 showTimePicker = false

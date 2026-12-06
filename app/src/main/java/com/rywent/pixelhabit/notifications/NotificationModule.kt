@@ -2,6 +2,8 @@ package com.rywent.pixelhabit.notifications
 
 import android.content.Context
 import androidx.work.WorkManager
+import com.rywent.pixelhabit.data.repository.HabitRepository
+import com.rywent.pixelhabit.data.repository.UserRepository
 import com.rywent.pixelhabit.notifications.focus.FocusNotificationManager
 import com.rywent.pixelhabit.notifications.habit.HabitNotificationManager
 import com.rywent.pixelhabit.notifications.habit.HabitNotificationScheduler
@@ -27,8 +29,10 @@ object NotificationModule {
     @Provides
     @Singleton
     fun provideHabitNotificationScheduler(
-        @ApplicationContext context: Context
-    ): HabitNotificationScheduler = HabitNotificationScheduler(context)
+        @ApplicationContext context: Context,
+        habitRepository: HabitRepository,
+        userRepository: UserRepository
+    ): HabitNotificationScheduler = HabitNotificationScheduler(context, habitRepository, userRepository)
 
     @Provides
     @Singleton

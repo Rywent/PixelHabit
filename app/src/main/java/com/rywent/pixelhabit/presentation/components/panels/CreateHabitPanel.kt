@@ -80,14 +80,11 @@ fun HabitFormPanel(
     }
 
     val initialFrequency = when {
-        editingHabit?.customDays != null && editingHabit.customDays.contains(",") -> {
-            "custom"
-        }
         editingHabit?.frequency == "Every day" -> "every_day"
         editingHabit?.frequency == "Weekdays" -> "weekdays"
         editingHabit?.frequency == "Weekends" -> "weekends"
         editingHabit?.frequency == "Every other day" -> "every_other_day"
-        editingHabit?.frequency?.contains(",") == true -> "custom"
+        editingHabit?.customDays?.isNotBlank() == true || editingHabit?.frequency?.contains(",") == true -> "custom"
         else -> "every_day"
     }
 

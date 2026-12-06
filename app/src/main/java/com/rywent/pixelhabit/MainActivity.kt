@@ -26,9 +26,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.rywent.pixelhabit.notifications.NotificationChannels
+import com.rywent.pixelhabit.notifications.habit.HabitNotificationScheduler
 import com.rywent.pixelhabit.presentation.components.MainBottomNavigationBar
 import com.rywent.pixelhabit.presentation.navigation.AppNavigation
 import com.rywent.pixelhabit.presentation.navigation.isMainRoute
@@ -36,9 +38,13 @@ import com.rywent.pixelhabit.presentation.screens.focus.FocusImmersiveHolder
 import com.rywent.pixelhabit.ui.theme.PixelHabitTheme
 import dagger.hilt.android.AndroidEntryPoint
 import androidx.core.net.toUri
+import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject
+    lateinit var habitNotificationScheduler: HabitNotificationScheduler
 
     companion object {
         private const val TAG = "MainActivity"
@@ -63,6 +69,7 @@ class MainActivity : ComponentActivity() {
         NotificationChannels.createChannels(this)
 
         requestNotificationPermission()
+        lifecycleScope.launch { habitNotificationScheduler.refreshHabitReminders() }
 
         setContent {
             PixelHabitTheme {
