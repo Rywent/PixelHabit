@@ -8,6 +8,12 @@
 
 PixelHabit - A beautiful, minimalist habit tracker for Android, built with Material 3 design style
 
+## Demo
+
+https://github.com/user-attachments/assets/3df384cc-11e6-46b5-9112-4396a1b8a2db
+
+[Open the demo video (MP4)](imgs/videos/video.mp4)
+
 ## Main Screen
 View **key information**, **statistics**, **streaks**, and **habits for today**, with the option to **quickly** complete them.
 
