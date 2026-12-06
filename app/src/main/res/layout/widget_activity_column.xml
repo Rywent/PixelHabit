@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <ImageView
+        android:id="@+id/widget_cell_0"
+        android:layout_width="7dp"
+        android:layout_height="7dp"
+        android:layout_margin="1dp"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_heat_cell" />
+
+    <ImageView
+        android:id="@+id/widget_cell_1"
+        android:layout_width="7dp"
+        android:layout_height="7dp"
+        android:layout_margin="1dp"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_heat_cell" />
+
+    <ImageView
+        android:id="@+id/widget_cell_2"
+        android:layout_width="7dp"
+        android:layout_height="7dp"
+        android:layout_margin="1dp"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_heat_cell" />
+
+    <ImageView
+        android:id="@+id/widget_cell_3"
+        android:layout_width="7dp"
+        android:layout_height="7dp"
+        android:layout_margin="1dp"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_heat_cell" />
+
+    <ImageView
+        android:id="@+id/widget_cell_4"
+        android:layout_width="7dp"
+        android:layout_height="7dp"
+        android:layout_margin="1dp"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_heat_cell" />
+
+    <ImageView
+        android:id="@+id/widget_cell_5"
+        android:layout_width="7dp"
+        android:layout_height="7dp"
+        android:layout_margin="1dp"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_heat_cell" />
+
+    <ImageView
+        android:id="@+id/widget_cell_6"
+        android:layout_width="7dp"
+        android:layout_height="7dp"
+        android:layout_margin="1dp"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_heat_cell" />
+</LinearLayout>
