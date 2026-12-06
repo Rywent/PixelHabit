@@ -44,6 +44,9 @@ fun SettingsScreen(
     var showBackupPanel by remember { mutableStateOf(false) }
     var showThemeSheet by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
+    val appVersion = remember(context) {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName
+    }
 
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -157,7 +160,7 @@ fun SettingsScreen(
                 SettingsOption(
                     icon = Icons.Default.Info,
                     title = "About",
-                    subtitle = "Version 1.0.0",
+                    subtitle = appVersion?.let { "Version $it" },
                     onClick = { viewModel.onAboutClicked() }
                 )
             }
