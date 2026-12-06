@@ -59,6 +59,23 @@ View all lifestyle information and edit it if necessary.
 </div>
 
 
+## Quests
+Set a **time-limited challenge** and check in each day. Choose whether a missed day ends the quest or pushes back the finish date.
+
+<p align="center">
+  <img src="imgs/examples/HabitsScreen/QuestsSubScreen/Quest-empty.png" width="200" alt="Quests tab before creating a quest">
+  <img src="imgs/examples/HabitsScreen/QuestsSubScreen/Quest-created.png" width="200" alt="Active quest with a daily check-in">
+</p>
+
+### Quest Progress
+See what’s left for today, review your **last seven days of activity**, and open a quest to see its **check-in calendar**.
+
+<p align="center">
+  <img src="imgs/examples/HabitsScreen/QuestsSubScreen/Quest-checked.png" width="200" alt="Quests tab after completing a daily check-in">
+  <img src="imgs/examples/HabitsScreen/QuestsSubScreen/Quest-info.png" width="200" alt="Quest details with progress and a check-in calendar">
+</p>
+
+
 ## Focus Screen
 Stay in the zone with a **Pomodoro-style timer**, **custom presets**, **ambient sounds**, and **habit linking**. Build deep work sessions that fit your rhythm.
 
@@ -94,9 +111,51 @@ Use built-in presets or create **your own multi-stage sessions** with custom foc
   <img src="imgs/examples/FocusScreen/FocusSessionInterrupted.png" width="200" alt="focus-session-interrupted">
 </div>
 
+## Statistics
+Track **habit completions** and **focus time** by week or month. Drag across the line chart to compare your progress with the previous period.
+
+### Weekly Progress
+See **completions by day** for this week and last week. Open **Best Week** to find your highest-performing weeks and see their daily breakdowns.
+
+<p align="center">
+  <img src="imgs/examples/Statistics/Stat-this-week.png" width="200" alt="This week’s completion totals and progress chart">
+  <img src="imgs/examples/Statistics/Stat-last-week.png" width="200" alt="Last week’s daily completions and progress chart">
+  <img src="imgs/examples/Statistics/Stat-best-week-2.png" width="200" alt="Best Week rankings and daily breakdown">
+</p>
+
+### Monthly Activity
+Tap a day in the **activity calendar** to see how many habits you completed. Switch between this month and last month to compare activity and completion trends.
+
+<p align="center">
+  <img src="imgs/examples/Statistics/Stat-this-month.png" width="200" alt="This month’s statistics and activity calendar">
+  <img src="imgs/examples/Statistics/Stat-this-month-2.png" width="200" alt="This month’s daily activity and comparison chart">
+</p>
+
+<p align="center">
+  <img src="imgs/examples/Statistics/Stat-last-month.png" width="200" alt="Last month’s statistics and activity calendar">
+  <img src="imgs/examples/Statistics/Stat-last-month-2.png" width="200" alt="Last month’s daily activity and comparison chart">
+</p>
+
+
+## Home Screen Widgets
+See your **Streak**, **Week Statistics**, or **Activity Heatmap** on your Android home screen. Tap a widget to open its view in PixelHabit.
+
+<p align="center">
+  <img src="imgs/examples/Widgets/widgets.png" width="200" alt="Android home screen with the Activity Heatmap, Streak, and Week Statistics widgets">
+</p>
+
+
 ## ✨ Features
 
 ### 🎨 Modern UI/UX
 - **Material You** - Dynamic colors that match your wallpaper
 - **Fluid Animations** - Smooth transitions and subtle micro-interactions
 - **Dual Theme** - Auto or manual dark/light mode switching
+
+
+## Settings
+Manage **habit reminders**, **streak notifications**, and **motivational messages**. Pick a light, dark, or system theme, and use **Backup & Restore** to save or recover your data.
+
+<p align="center">
+  <img src="imgs/examples/Settings/Settings.png" width="200" alt="Settings screen with notifications, app theme, and backup controls">
+</p>
