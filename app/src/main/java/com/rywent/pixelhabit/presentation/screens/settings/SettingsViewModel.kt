@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.rywent.pixelhabit.data.repository.UserRepository
 import com.rywent.pixelhabit.data.utils.BackupManager
 import com.rywent.pixelhabit.notifications.habit.HabitNotificationScheduler
+import com.rywent.pixelhabit.notifications.motivation.MotivationNotificationScheduler
 import com.rywent.pixelhabit.presentation.screens.settings.components.ExportState
 import com.rywent.pixelhabit.presentation.screens.settings.components.ImportState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -25,7 +26,8 @@ class SettingsViewModel @Inject constructor(
     private val application: Application,
     private val backupManager: BackupManager,
     private val userRepository: UserRepository,
-    private val habitNotificationScheduler: HabitNotificationScheduler
+    private val habitNotificationScheduler: HabitNotificationScheduler,
+    private val motivationNotificationScheduler: MotivationNotificationScheduler
 ) : ViewModel() {
 
     private val userId = "default_user"
@@ -58,6 +60,7 @@ class SettingsViewModel @Inject constructor(
         _uiState.update { it.copy(motivationEnabled = enabled) }
         viewModelScope.launch {
             userRepository.updateMotivationEnabled(userId, enabled)
+            motivationNotificationScheduler.refreshNotifications()
         }
     }
 
@@ -159,6 +162,7 @@ class SettingsViewModel @Inject constructor(
             if (result.success) {
                 loadSettings()
                 habitNotificationScheduler.refreshHabitReminders()
+                motivationNotificationScheduler.refreshNotifications()
             }
 
             kotlinx.coroutines.delay(4000)

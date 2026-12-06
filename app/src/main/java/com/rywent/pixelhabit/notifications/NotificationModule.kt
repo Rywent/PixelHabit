@@ -49,8 +49,9 @@ object NotificationModule {
     @Provides
     @Singleton
     fun provideMotivationNotificationScheduler(
-        @ApplicationContext context: Context
-    ): MotivationNotificationScheduler = MotivationNotificationScheduler(context)
+        @ApplicationContext context: Context,
+        userRepository: UserRepository
+    ): MotivationNotificationScheduler = MotivationNotificationScheduler(context, userRepository)
 
     @Provides
     @Singleton

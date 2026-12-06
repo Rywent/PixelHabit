@@ -4,122 +4,58 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.os.Build
-import android.provider.Settings
-import android.util.Log
-import androidx.core.net.toUri
-import java.time.LocalDateTime
-import java.time.ZoneId
+import com.rywent.pixelhabit.data.repository.UserRepository
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.time.ZonedDateTime
 
 class MotivationNotificationScheduler(
-    private val context: Context
+    private val context: Context,
+    private val userRepository: UserRepository
 ) {
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
+    private val scheduleLock = Mutex()
 
-    data class MotivationTimeSlot(
-        val timeOfDay: String,
-        val hour: Int,
-        val minute: Int,
-        val notificationId: Int
-    )
-
-    private val timeSlots = listOf(
-        MotivationTimeSlot("morning", 9, 0, 1001),
-        MotivationTimeSlot("evening", 19, 0, 1002)
-    )
-
-    fun scheduleMotivationNotifications() {
-        cancelAllMotivationNotifications()
-
-        val now = LocalDateTime.now()
-
-        timeSlots.forEach { slot ->
-            scheduleForTimeSlot(slot, now)
+    suspend fun refreshNotifications() = scheduleLock.withLock {
+        val enabled = motivationEnabled()
+        val now = ZonedDateTime.now()
+        for (slot in MotivationTimeSlot.entries) {
+            if (enabled) schedule(slot, now)
+            else cancel(slot)
         }
     }
 
-    private fun scheduleForTimeSlot(slot: MotivationTimeSlot, now: LocalDateTime) {
-        var scheduledTime = LocalDateTime.now()
-            .withHour(slot.hour)
-            .withMinute(slot.minute)
-            .withSecond(0)
-            .withNano(0)
+    internal suspend fun onAlarm(slot: MotivationTimeSlot, scheduledDate: String?): Boolean = scheduleLock.withLock {
+        if (!motivationEnabled()) return@withLock false
+        val now = ZonedDateTime.now()
+        schedule(slot, now)
+        slot.isDue(scheduledDate ?: now.toLocalDate().toString(), now)
+    }
 
-        if (scheduledTime.isBefore(now)) {
-            scheduledTime = scheduledTime.plusDays(1)
-        }
+    private suspend fun motivationEnabled(): Boolean =
+        userRepository.getNotificationSettings(UserRepository.DEFAULT_USER_ID).third
 
-        val triggerTime = scheduledTime
-            .atZone(ZoneId.systemDefault())
-            .toInstant()
-            .toEpochMilli()
-
-        val intent = Intent(context, MotivationNotificationReceiver::class.java).apply {
-            putExtra("time_of_day", slot.timeOfDay)
+    private fun schedule(slot: MotivationTimeSlot, now: ZonedDateTime) {
+        val next = slot.nextAfter(now)
+        val intent = alarmIntent().apply {
             putExtra("notification_id", slot.notificationId)
+            putExtra("scheduled_date", next.toLocalDate().toString())
         }
-
-        val pendingIntent = PendingIntent.getBroadcast(
-            context,
-            slot.notificationId,
-            intent,
+        val pending = PendingIntent.getBroadcast(
+            context, slot.notificationId, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-
-        try {
-            if (canScheduleExactAlarms()) {
-                alarmManager.setExactAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP,
-                    triggerTime,
-                    pendingIntent
-                )
-            } else {
-                alarmManager.setAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP,
-                    triggerTime,
-                    pendingIntent
-                )
-                requestExactAlarmPermission()
-            }
-        } catch (e: SecurityException) {
-            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
-        } catch (e: Exception) {
-            Log.e("MotivationScheduler", "Failed to schedule", e)
-        }
+        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.toInstant().toEpochMilli(), pending)
     }
 
-    private fun canScheduleExactAlarms(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            alarmManager.canScheduleExactAlarms()
-        } else {
-            true
-        }
+    private fun cancel(slot: MotivationTimeSlot) {
+        val pending = PendingIntent.getBroadcast(
+            context, slot.notificationId, alarmIntent(),
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        ) ?: return
+        alarmManager.cancel(pending)
+        pending.cancel()
     }
 
-    fun requestExactAlarmPermission() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !canScheduleExactAlarms()) {
-            try {
-                val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
-                    data = "package:${context.packageName}".toUri()
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                context.startActivity(intent)
-            } catch (e: Exception) {
-                Log.e("MotivationScheduler", "Cannot open exact alarm settings", e)
-            }
-        }
-    }
-
-    fun cancelAllMotivationNotifications() {
-        timeSlots.forEach { slot ->
-            val intent = Intent(context, MotivationNotificationReceiver::class.java)
-            val pendingIntent = PendingIntent.getBroadcast(
-                context,
-                slot.notificationId,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            alarmManager.cancel(pendingIntent)
-        }
-    }
+    private fun alarmIntent() = Intent(context, MotivationNotificationReceiver::class.java)
 }

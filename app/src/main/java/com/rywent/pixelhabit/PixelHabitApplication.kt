@@ -3,6 +3,7 @@ package com.rywent.pixelhabit
 import android.app.Application
 import com.rywent.pixelhabit.data.repository.HabitRepository
 import com.rywent.pixelhabit.data.repository.UserRepository
+import com.rywent.pixelhabit.notifications.NotificationChannels
 import com.rywent.pixelhabit.notifications.habit.HabitNotificationManager
 import com.rywent.pixelhabit.notifications.habit.HabitNotificationScheduler
 import com.rywent.pixelhabit.notifications.motivation.MotivationNotificationManager
@@ -34,6 +35,6 @@ class PixelHabitApplication : Application() {
     override fun onCreate() {
         super.onCreate()
 
-        motivationNotificationScheduler.scheduleMotivationNotifications()
+        NotificationChannels.createChannels(this)
     }
 }

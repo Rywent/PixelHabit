@@ -1,6 +1,8 @@
 package com.rywent.pixelhabit.presentation.screens.settings
 
+import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -15,6 +17,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -33,6 +36,7 @@ fun SettingsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showBackupPanel by remember { mutableStateOf(false) }
+    val context = LocalContext.current
 
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -103,9 +107,23 @@ fun SettingsScreen(
                 SettingsSwitchOption(
                     icon = Icons.Default.AutoAwesome,
                     title = "Motivational Messages",
-                    subtitle = "Receive daily motivation quotes",
+                    subtitle = "Daily messages around 9:00 and 19:00",
                     checked = uiState.motivationEnabled,
                     onCheckedChange = { viewModel.toggleMotivation(it) }
+                )
+            }
+
+            item {
+                SettingsOption(
+                    icon = Icons.Default.Tune,
+                    title = "Android notification settings",
+                    subtitle = "Manage permissions, sound, and channels",
+                    onClick = {
+                        context.startActivity(
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                        )
+                    }
                 )
             }
 
