@@ -5,16 +5,15 @@ import com.rywent.pixelhabit.presentation.components.habit.HabitData
 import com.rywent.pixelhabit.presentation.screens.habits.components.HabitsFilter
 import com.rywent.pixelhabit.presentation.screens.habits.components.LifestyleData
 import com.rywent.pixelhabit.presentation.screens.habits.components.QuestData
+import java.time.LocalDate
 
 
 data class HabitsUIState(
-    // navigation
     val selectedTabIndex: Int = 0,  // 0 = Habits, 1 = Lifestyle, 2 = Quests
     val selectedHabitId: String? = null,
     val selectedLifestyleId: String? = null,
     val selectedQuestId: String? = null,
 
-    // panels
     val showCreateHabitPanel: Boolean = false,
     val showCreateLifestylePanel: Boolean = false,
     val showCreateQuestPanel: Boolean = false,
@@ -25,12 +24,11 @@ data class HabitsUIState(
     val showEditLifestylePanel: Boolean = false,
     val showFilterPanel: Boolean = false,
 
-    // data
     val allHabits: List<HabitData> = emptyList(),
     val lifestyles: List<LifestyleData> = emptyList(),
     val quests: List<QuestData> = emptyList(),
+    val questDate: LocalDate = LocalDate.now(),
 
-    // habit
     val selectedHabit: HabitData? = null,
     val selectedHabitCompletions: List<HabitCompletionEntity> = emptyList(),
     val selectedHabitTodayFocusSeconds: Int = 0,
@@ -38,22 +36,21 @@ data class HabitsUIState(
     val editingHabit: HabitData? = null,
     val currentFilter: HabitsFilter = HabitsFilter.all(),
 
-    // lifestyle
     val selectedLifestyle: LifestyleData? = null,
     val editingLifestyle: LifestyleData? = null,
 
-    // Lifestyle statistics
     val totalLifestyleHabitCount: Int = 0,
     val lifestyleHabitsCompletedToday: Int = 0,
     val lifestyleWeeklyActivity: Int = 0,
     val lifestyleMonthlyGoal: Int = 0,
     val lifestyleMonthlyProgress: Int = 0,
 
-    // quest
     val selectedQuest: QuestData? = null,
+    val editingQuest: QuestData? = null,
+    val isSavingQuest: Boolean = false,
+    val questSaveError: String? = null,
 
 
-    // week statistics
     val completionRate: Float = 0f,
     val totalHabitCount: Int = 0,
     val habitsCompleted: Int = 0,

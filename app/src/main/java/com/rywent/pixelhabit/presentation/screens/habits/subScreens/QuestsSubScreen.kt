@@ -1,5 +1,6 @@
 package com.rywent.pixelhabit.presentation.screens.habits.subScreens
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -13,7 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.rywent.pixelhabit.presentation.screens.habits.HabitsUIState
 import com.rywent.pixelhabit.presentation.screens.habits.components.NoQuests
 import com.rywent.pixelhabit.presentation.screens.habits.components.QuestCard
-
+import com.rywent.pixelhabit.presentation.screens.habits.components.QuestStatus
 
 @Composable
 fun QuestsSubScreen(
@@ -21,44 +22,34 @@ fun QuestsSubScreen(
     uiState: HabitsUIState,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier
-        .padding(top = 8.dp)) {
-
-        if (uiState.quests.isEmpty()) {
+    val today = uiState.questDate
+    val byStatus = uiState.quests.groupBy { it.statusOn(today) }
+    Column(
+        modifier = modifier.padding(top = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        if (byStatus.isEmpty()) {
             NoQuests()
-        } else {
-            // active quests
-            uiState.quests
-                .filter { !it.isCompleted }
-                .forEach { quest ->
-                    QuestCard(
-                        quest = quest,
-                        onClick = { navigateToQuestDetails(quest.id) },
-                        modifier = Modifier.padding(bottom = 12.dp)
+        }
+        QuestStatus.entries.forEach { status ->
+            val quests = byStatus[status].orEmpty()
+            if (quests.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = status.label,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
                     )
-                }
-
-            // completed quests
-            val completedQuests = uiState.quests.filter { it.isCompleted }
-            if (completedQuests.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Completed",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-                completedQuests.forEach { quest ->
-                    QuestCard(
-                        quest = quest,
-                        onClick = { navigateToQuestDetails(quest.id) },
-                        modifier = Modifier.padding(bottom = 12.dp)
-                    )
+                    quests.forEach { quest ->
+                        QuestCard(
+                            quest = quest,
+                            onClick = { navigateToQuestDetails(quest.id) },
+                            today = today
+                        )
+                    }
                 }
             }
         }
-
-        Spacer(modifier = Modifier.height(80.dp))
+        Spacer(modifier = Modifier.height(64.dp))
     }
 }

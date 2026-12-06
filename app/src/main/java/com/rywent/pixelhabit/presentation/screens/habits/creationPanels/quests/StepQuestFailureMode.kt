@@ -175,7 +175,7 @@ fun StepQuestFailureMode(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "You can change this later in Quest Settings",
+                    text = "This rule can’t be changed after you create the quest.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary
                 )

@@ -23,6 +23,7 @@ import com.rywent.pixelhabit.presentation.screens.habits.components.LifestyleDat
 import com.rywent.pixelhabit.presentation.screens.habits.components.QuestData
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -64,7 +65,6 @@ class HabitsViewModel @Inject constructor(
         _uiState.update { it.copy(selectedTabIndex = index) }
     }
 
-    // habits
     fun onHabitClick(habitId: String) {
         viewModelScope.launch {
             val habit = habitRepository.getHabitByIdByUserId(habitId, userId)
@@ -90,8 +90,8 @@ class HabitsViewModel @Inject constructor(
 
     fun onHabitDelete(habit: HabitData) {
         viewModelScope.launch {
-            notificationScheduler.cancelHabitReminders(habit.id)
             habitRepository.deleteHabit(habit.id)
+            notificationScheduler.cancelHabitReminders(habit.id)
             onHabitDetailDismiss()
         }
     }
@@ -128,7 +128,6 @@ class HabitsViewModel @Inject constructor(
             val habitEntity = updatedHabit.toEntity(userId)
             habitRepository.updateHabit(habitEntity)
 
-            notificationScheduler.cancelHabitReminders(habitEntity.id)
             notificationScheduler.scheduleHabitReminder(habitEntity)
 
             onDismissEditHabitPanel()
@@ -152,7 +151,6 @@ class HabitsViewModel @Inject constructor(
         }
     }
 
-    // filter
     fun onFilterClick() {
         _uiState.update { it.copy(showFilterPanel = true) }
     }
@@ -168,7 +166,6 @@ class HabitsViewModel @Inject constructor(
         )}
     }
 
-    // lifestyles
     fun onLifestyleClick(lifestyleId: String) {
         currentOpenLifestyleId = lifestyleId
 
@@ -391,15 +388,23 @@ class HabitsViewModel @Inject constructor(
         }
     }
 
-    // quest
+    fun refreshQuestSchedules() {
+        viewModelScope.launch {
+            questRepository.refreshQuestSchedules(userId)
+            _uiState.update { it.copy(questDate = LocalDate.now()) }
+        }
+    }
+
     fun onQuestClick(questId: String) {
         viewModelScope.launch {
+            questRepository.refreshQuestSchedules(userId)
             val questEntity = questRepository.getQuestById(questId)
             _uiState.update {
                 it.copy(
                     selectedQuestId = questId,
                     selectedQuest = questEntity?.toQuestData(),
-                    showQuestDetailsPanel = true
+                    showQuestDetailsPanel = questEntity != null,
+                    questDate = LocalDate.now()
                 )
             }
         }
@@ -418,10 +423,11 @@ class HabitsViewModel @Inject constructor(
     fun onIncrementQuestProgress(questId: String) {
         viewModelScope.launch {
             questRepository.incrementQuestProgress(questId)
-            // Обновляем данные открытой панели на лету
             val updatedEntity = questRepository.getQuestById(questId)
-            _uiState.update {
-                it.copy(selectedQuest = updatedEntity?.toQuestData())
+            _uiState.update { state ->
+                if (state.selectedQuestId == questId) {
+                    state.copy(selectedQuest = updatedEntity?.toQuestData(), questDate = LocalDate.now())
+                } else state
             }
         }
     }
@@ -433,7 +439,6 @@ class HabitsViewModel @Inject constructor(
         }
     }
 
-    // create
     fun onHabitCreateClick() {
         _uiState.update { it.copy(showCreateHabitPanel = true) }
     }
@@ -443,10 +448,9 @@ class HabitsViewModel @Inject constructor(
     }
 
     fun onQuestCreateClick() {
-        _uiState.update { it.copy(showCreateQuestPanel = true) }
+        _uiState.update { it.copy(showCreateQuestPanel = true, questSaveError = null) }
     }
 
-    // dismiss create
     fun onDismissCreateHabitPanel() {
         _uiState.update { it.copy(showCreateHabitPanel = false) }
     }
@@ -455,11 +459,20 @@ class HabitsViewModel @Inject constructor(
         _uiState.update { it.copy(showCreateLifestylePanel = false) }
     }
 
-    fun onDismissCreateQuestPanel() {
-        _uiState.update { it.copy(showCreateQuestPanel = false) }
+    fun onQuestEditClick(quest: QuestData) {
+        _uiState.update { it.copy(editingQuest = quest, questSaveError = null) }
     }
 
-    // create logic
+    fun onDismissQuestForm() {
+        _uiState.update {
+            if (it.isSavingQuest) it else it.copy(
+                showCreateQuestPanel = false,
+                editingQuest = null,
+                questSaveError = null
+            )
+        }
+    }
+
     fun createHabit(habit: HabitData) {
         viewModelScope.launch {
             val habitEntity = habit.toEntity(userId)
@@ -475,9 +488,38 @@ class HabitsViewModel @Inject constructor(
         }
     }
 
-    fun createQuest(quest: QuestData) {
+    fun saveQuest(quest: QuestData) {
+        val state = _uiState.value
+        if (state.isSavingQuest) return
+        val editing = state.editingQuest != null
+        _uiState.update { it.copy(isSavingQuest = true, questSaveError = null) }
+
         viewModelScope.launch {
-            questRepository.insertQuest(quest.toEntity(userId))
+            try {
+                val draft = quest.toEntity(userId)
+                val saved = if (editing) questRepository.updateQuest(draft) else {
+                    questRepository.insertQuest(draft)
+                    draft
+                }
+                if (saved == null) {
+                    _uiState.update {
+                        it.copy(isSavingQuest = false, questSaveError = "The schedule changed. Open the quest again to edit it.")
+                    }
+                    return@launch
+                }
+                _uiState.update {
+                    it.copy(
+                        isSavingQuest = false,
+                        showCreateQuestPanel = false,
+                        editingQuest = null,
+                        selectedQuest = if (it.selectedQuestId == saved.id) saved.toQuestData() else it.selectedQuest
+                    )
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                _uiState.update { it.copy(isSavingQuest = false, questSaveError = "Couldn’t save the quest. Try again.") }
+            }
         }
     }
 
@@ -534,8 +576,12 @@ class HabitsViewModel @Inject constructor(
 
         viewModelScope.launch {
             questRepository.getAllQuests(userId).collect { quests ->
-                _uiState.update { it ->
-                    it.copy(quests = quests.map { it.toQuestData() })
+                val mapped = quests.map { it.toQuestData() }
+                _uiState.update { state ->
+                    state.copy(
+                        quests = mapped,
+                        selectedQuest = mapped.firstOrNull { it.id == state.selectedQuestId }
+                    )
                 }
             }
         }

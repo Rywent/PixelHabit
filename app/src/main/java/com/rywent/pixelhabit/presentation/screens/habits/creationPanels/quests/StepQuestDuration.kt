@@ -3,6 +3,8 @@ package com.rywent.pixelhabit.presentation.screens.habits.creationPanels.quests
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,6 +13,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.CalendarToday
@@ -36,12 +40,14 @@ import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StepQuestDuration(
     totalDays: Int,
     onTotalDaysChange: (Int) -> Unit,
+    minimumDuration: Int,
     startDate: LocalDate,
-    onStartDateClick: () -> Unit,
+    onStartDateClick: (() -> Unit)?,
     onQuickSelectClick: () -> Unit,
     color: Color
 ) {
@@ -50,6 +56,7 @@ fun StepQuestDuration(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
@@ -84,7 +91,8 @@ fun StepQuestDuration(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(
-                        onClick = { if (totalDays > 1) onTotalDaysChange(totalDays - 1) }
+                        onClick = { onTotalDaysChange(totalDays - 1) },
+                        enabled = totalDays > minimumDuration
                     ) {
                         Icon(
                             Icons.Default.RemoveCircleOutline,
@@ -102,7 +110,8 @@ fun StepQuestDuration(
                     )
 
                     IconButton(
-                        onClick = { if (totalDays < 365) onTotalDaysChange(totalDays + 1) }
+                        onClick = { onTotalDaysChange(totalDays + 1) },
+                        enabled = totalDays < 365
                     ) {
                         Icon(
                             Icons.Default.AddCircleOutline,
@@ -120,14 +129,14 @@ fun StepQuestDuration(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     listOf(7, 14, 21, 30, 60, 90).forEach { days ->
                         SuggestionChip(
                             onClick = { onTotalDaysChange(days) },
+                            enabled = days >= minimumDuration,
                             label = { Text("$days") },
                             colors = SuggestionChipDefaults.suggestionChipColors(
                                 containerColor = if (totalDays == days)
@@ -144,7 +153,7 @@ fun StepQuestDuration(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onStartDateClick),
+                .then(if (onStartDateClick != null) Modifier.clickable(onClick = onStartDateClick) else Modifier),
             shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -170,11 +179,13 @@ fun StepQuestDuration(
                     )
                 }
 
-                Icon(
-                    Icons.Default.CalendarToday,
-                    contentDescription = "Change date",
-                    tint = color
-                )
+                if (onStartDateClick != null) {
+                    Icon(
+                        Icons.Default.CalendarToday,
+                        contentDescription = "Change date",
+                        tint = color
+                    )
+                }
             }
         }
 
@@ -185,7 +196,7 @@ fun StepQuestDuration(
         ) {
             Icon(Icons.Default.Speed, contentDescription = null)
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Quick select preset durations")
+            Text("More durations")
         }
 
         Card(

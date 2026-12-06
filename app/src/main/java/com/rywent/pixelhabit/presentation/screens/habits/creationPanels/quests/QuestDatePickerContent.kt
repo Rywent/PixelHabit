@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
+import java.time.ZoneOffset
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -43,13 +44,12 @@ fun QuestDatePickerContent(
     onDismiss: () -> Unit
 ) {
     val today = remember { LocalDate.now() }
-    val zoneId = remember { java.time.ZoneId.systemDefault() }
 
     val selectableDates = remember(today) {
         object : SelectableDates {
             override fun isSelectableDate(utcTimeMillis: Long): Boolean {
                 val date = java.time.Instant.ofEpochMilli(utcTimeMillis)
-                    .atZone(zoneId)
+                    .atZone(ZoneOffset.UTC)
                     .toLocalDate()
                 return !date.isBefore(today)
             }
@@ -62,8 +62,8 @@ fun QuestDatePickerContent(
 
     val safeInitialDate = if (initialDate.isBefore(today)) today else initialDate
 
-    val initialMillis = remember(safeInitialDate, zoneId) {
-        safeInitialDate.atStartOfDay(zoneId)
+    val initialMillis = remember(safeInitialDate) {
+        safeInitialDate.atStartOfDay(ZoneOffset.UTC)
             .toInstant()
             .toEpochMilli()
     }
@@ -144,7 +144,7 @@ fun QuestDatePickerContent(
                     val selectedMillis = datePickerState.selectedDateMillis
                     val date = if (selectedMillis != null) {
                         java.time.Instant.ofEpochMilli(selectedMillis)
-                            .atZone(zoneId)
+                            .atZone(ZoneOffset.UTC)
                             .toLocalDate()
                     } else {
                         safeInitialDate

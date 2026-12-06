@@ -27,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.rywent.pixelhabit.presentation.components.customElements.AddItemButton
@@ -44,7 +46,11 @@ import com.rywent.pixelhabit.presentation.screens.habits.subScreens.HabitsSubScr
 import com.rywent.pixelhabit.presentation.screens.habits.subScreens.LifestyleSubScreen
 import com.rywent.pixelhabit.presentation.screens.habits.subScreens.QuestsSubScreen
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.time.Duration
+import java.time.ZonedDateTime
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -55,6 +61,21 @@ fun HabitsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val tabs = listOf("HABITS", "LIFESTYLE", "QUESTS")
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.refreshQuestSchedules()
+    }
+
+    LaunchedEffect(uiState.selectedTabIndex) {
+        if (uiState.selectedTabIndex != 2) return@LaunchedEffect
+        viewModel.refreshQuestSchedules()
+        while (isActive) {
+            val now = ZonedDateTime.now()
+            val midnight = now.toLocalDate().plusDays(1).atStartOfDay(now.zone)
+            delay(Duration.between(now, midnight).toMillis().coerceAtLeast(1))
+            viewModel.refreshQuestSchedules()
+        }
+    }
 
     val pagerState = rememberPagerState(
         initialPage = uiState.selectedTabIndex,
@@ -142,7 +163,6 @@ fun HabitsScreen(
             }
         }
 
-        // Create Habit
         if (uiState.showCreateHabitPanel) {
             CreateHabitPanel(
                 onDismiss = { viewModel.onDismissCreateHabitPanel() },
@@ -153,7 +173,6 @@ fun HabitsScreen(
             )
         }
 
-        // Create Lifestyle
         if(uiState.showCreateLifestylePanel){
             CreateLifestylePanel(
                 onDismiss = { viewModel.onDismissCreateLifestylePanel() },
@@ -164,17 +183,16 @@ fun HabitsScreen(
             )
         }
 
-        // Create Quest
-        if(uiState.showCreateQuestPanel){
+        if (uiState.showCreateQuestPanel || uiState.editingQuest != null) {
             CreateQuestPanel(
-                onDismiss = { viewModel.onDismissCreateQuestPanel() },
-                onQuestCreated = { quest ->
-                    viewModel.createQuest(quest)
-                }
+                onDismiss = viewModel::onDismissQuestForm,
+                onSaveQuest = viewModel::saveQuest,
+                editingQuest = uiState.editingQuest,
+                isSaving = uiState.isSavingQuest,
+                saveError = uiState.questSaveError
             )
         }
 
-        // Habit details
         if (uiState.showHabitDetailsPanel && uiState.selectedHabit != null) {
             HabitInfoPanel(
                 habit = uiState.selectedHabit!!,
@@ -187,7 +205,6 @@ fun HabitsScreen(
             )
         }
 
-        // Lifestyle details
         if (uiState.showLifestyleDetailsPanel && uiState.selectedLifestyle != null) {
             LifestyleInfoPanel(
                 lifestyle = uiState.selectedLifestyle!!,
@@ -202,17 +219,17 @@ fun HabitsScreen(
             )
         }
 
-        // Quest details
-        if (uiState.showQuestDetailsPanel && uiState.selectedQuest != null) {
+        if (uiState.showQuestDetailsPanel && uiState.selectedQuest != null && uiState.editingQuest == null) {
             QuestInfoPanel(
                 quest = uiState.selectedQuest!!,
+                today = uiState.questDate,
                 onDismiss = { viewModel.onQuestDetailDismiss() },
+                onEdit = viewModel::onQuestEditClick,
                 onIncrement = { questId -> viewModel.onIncrementQuestProgress(questId) },
                 onDelete = { quest -> viewModel.onQuestDelete(quest) }
             )
         }
 
-        // Edit Habit
         if (uiState.showEditHabitPanel && uiState.editingHabit != null) {
             HabitFormPanel(
                 onDismiss = { viewModel.onDismissEditHabitPanel() },
@@ -224,7 +241,6 @@ fun HabitsScreen(
             )
         }
 
-        // Edit Lifestyle
         if (uiState.showEditLifestylePanel && uiState.editingLifestyle != null) {
             LifestyleFormPanel(
                 onDismiss = { viewModel.onDismissEditLifestylePanel() },
@@ -237,7 +253,6 @@ fun HabitsScreen(
         }
 
 
-        // filter
         if (uiState.showFilterPanel) {
             FilterPanel(
                 currentFilter = uiState.currentFilter,

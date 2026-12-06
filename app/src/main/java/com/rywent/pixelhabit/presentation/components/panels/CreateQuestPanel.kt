@@ -11,10 +11,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rywent.pixelhabit.data.utils.QuestUtils
 import com.rywent.pixelhabit.presentation.components.customElements.ErrorPanel
 import com.rywent.pixelhabit.presentation.components.customElements.PixelSliderProgress
 import com.rywent.pixelhabit.presentation.screens.habits.components.QuestData
@@ -31,26 +31,69 @@ import com.rywent.pixelhabit.presentation.screens.habits.creationPanels.quests.S
 import com.rywent.pixelhabit.presentation.screens.habits.creationPanels.quests.StepQuestPreview
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.*
+import java.util.UUID
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateQuestPanel(
     onDismiss: () -> Unit,
-    onQuestCreated: (QuestData) -> Unit
+    onSaveQuest: (QuestData) -> Unit,
+    editingQuest: QuestData? = null,
+    isSaving: Boolean = false,
+    saveError: String? = null
 ) {
-    val pagerState = rememberPagerState(pageCount = { 5 })
+    val isEditing = editingQuest != null
+    val isFinished = editingQuest?.let { it.isCompleted || it.isFailed } == true
+    val steps = when {
+        !isEditing -> listOf(0, 1, 2, 3, 4)
+        isFinished -> listOf(0, 1, 4)
+        else -> listOf(0, 1, 2, 4)
+    }
+    val pagerState = rememberPagerState(pageCount = { steps.size })
     val coroutineScope = rememberCoroutineScope()
     val currentStep = pagerState.currentPage
+    val page = steps[currentStep]
+    val today = LocalDate.now()
+    val originalStart = editingQuest?.startDate?.let(QuestUtils::parseSavedDate) ?: today
+    val defaultColor = MaterialTheme.colorScheme.primary
 
-    var questName by remember { mutableStateOf("") }
-    var questDescription by remember { mutableStateOf("") }
-    var selectedIcon by remember { mutableStateOf(Icons.Outlined.Explore) }
-    var selectedColor by remember { mutableStateOf(Color(0xFF6366F1)) }
-    var totalDays by remember { mutableIntStateOf(7) }
-    var startDate by remember { mutableStateOf(LocalDate.now()) }
-    var failureMode by remember { mutableStateOf(FailureMode.SHIFT) }
+    var questName by remember(editingQuest?.id) { mutableStateOf(editingQuest?.name.orEmpty()) }
+    var questDescription by remember(editingQuest?.id) { mutableStateOf(editingQuest?.description.orEmpty()) }
+    var selectedIcon by remember(editingQuest?.id) { mutableStateOf(editingQuest?.icon ?: Icons.Outlined.Explore) }
+    var selectedColor by remember(editingQuest?.id) { mutableStateOf(editingQuest?.iconColor ?: defaultColor) }
+    var totalDays by remember(editingQuest?.id) { mutableIntStateOf(editingQuest?.totalDays ?: 7) }
+    var startDate by remember(editingQuest?.id) { mutableStateOf(originalStart) }
+    var failureMode by remember(editingQuest?.id) { mutableStateOf(editingQuest?.failureMode ?: FailureMode.SHIFT) }
+    val questId = remember(editingQuest?.id) { editingQuest?.id ?: UUID.randomUUID().toString() }
+    val completedDays = editingQuest?.completedDays ?: 0
+    val minimumDuration = (completedDays + 1).coerceAtMost(365)
+    val canChangeStart = QuestUtils.canEditStartDate(
+        originalStart, completedDays, editingQuest?.skippedDays ?: 0, isFinished, today
+    )
+    val endDate = if (editingQuest != null && startDate == originalStart && totalDays == editingQuest.totalDays) {
+        editingQuest.endDate
+    } else {
+        startDate.plusDays(totalDays - 1L + (editingQuest?.skippedDays ?: 0)).toString()
+    }
+    val draft = QuestData(
+        id = questId,
+        name = questName.trim().ifBlank { "New Quest" },
+        description = questDescription,
+        icon = selectedIcon,
+        iconColor = selectedColor,
+        totalDays = totalDays,
+        currentDay = editingQuest?.currentDay ?: 1,
+        daysLeft = totalDays - completedDays,
+        startDate = startDate.toString(),
+        endDate = endDate,
+        isCompleted = editingQuest?.isCompleted == true,
+        completionPercent = QuestUtils.calculateCompletionPercent(completedDays, totalDays),
+        failureMode = failureMode,
+        isFailed = editingQuest?.isFailed == true,
+        lastCompletionDate = editingQuest?.lastCompletionDate,
+        skippedDays = editingQuest?.skippedDays ?: 0,
+        checkInDates = editingQuest?.checkInDates.orEmpty()
+    )
 
     var showIconPicker by remember { mutableStateOf(false) }
     var showColorPicker by remember { mutableStateOf(false) }
@@ -60,6 +103,7 @@ fun CreateQuestPanel(
     var errorMessage by remember { mutableStateOf("") }
 
     BackHandler(onBack = {
+        if (isSaving) return@BackHandler
         if (currentStep > 0) {
             coroutineScope.launch {
                 pagerState.animateScrollToPage(currentStep - 1)
@@ -70,7 +114,8 @@ fun CreateQuestPanel(
     })
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isSaving) onDismiss() },
+        sheetGesturesEnabled = !isSaving,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
@@ -85,8 +130,8 @@ fun CreateQuestPanel(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = when (currentStep) {
-                        0 -> "New Quest"
+                    text = when (page) {
+                        0 -> if (isEditing) "Edit Quest" else "New Quest"
                         1 -> "Description"
                         2 -> "Duration"
                         3 -> "Quest Rules"
@@ -95,7 +140,7 @@ fun CreateQuestPanel(
                     fontSize = 32.sp,
                     fontWeight = FontWeight.Medium
                 )
-                IconButton(onClick = onDismiss) {
+                IconButton(onClick = onDismiss, enabled = !isSaving) {
                     Icon(Icons.Default.Close, contentDescription = "Close")
                 }
             }
@@ -104,15 +149,16 @@ fun CreateQuestPanel(
 
             PixelSliderProgress(
                 currentStep = currentStep,
-                totalSteps = 5,
+                totalSteps = steps.size,
                 modifier = Modifier.fillMaxWidth()
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            if (showError) {
+            if (showError || saveError != null) {
                 ErrorPanel(
-                    message = errorMessage,
+                    message = if (showError) errorMessage else saveError.orEmpty(),
+                    autoHide = saveError == null,
                     onDismissed = {
                         showError = false
                         errorMessage = ""
@@ -125,8 +171,8 @@ fun CreateQuestPanel(
                 state = pagerState,
                 userScrollEnabled = false,
                 modifier = Modifier.weight(1f)
-            ) { page ->
-                when (page) {
+            ) { pageIndex ->
+                when (steps[pageIndex]) {
                     0 -> StepQuestNameAndIcon(
                         name = questName,
                         onNameChange = {
@@ -152,9 +198,10 @@ fun CreateQuestPanel(
 
                     2 -> StepQuestDuration(
                         totalDays = totalDays,
-                        onTotalDaysChange = { totalDays = it },
+                        onTotalDaysChange = { totalDays = it.coerceIn(minimumDuration, 365) },
+                        minimumDuration = minimumDuration,
                         startDate = startDate,
-                        onStartDateClick = { showDatePicker = true },
+                        onStartDateClick = if (canChangeStart) ({ showDatePicker = true }) else null,
                         onQuickSelectClick = { showQuickDaysDialog = true },
                         color = selectedColor
                     )
@@ -166,39 +213,18 @@ fun CreateQuestPanel(
                     )
 
                     4 -> StepQuestPreview(
-                        name = questName,
-                        description = questDescription,
-                        icon = selectedIcon,
-                        color = selectedColor,
-                        totalDays = totalDays,
-                        startDate = startDate,
-                        onCreateClick = {
+                        quest = draft,
+                        isEditing = isEditing,
+                        isSaving = isSaving,
+                        onSaveClick = {
                             if (questName.isBlank()) {
-                                errorMessage = "Quest name cannot be empty"
+                                errorMessage = "Enter quest name"
+                                showError = true
+                            } else if (canChangeStart && startDate.isBefore(LocalDate.now())) {
+                                errorMessage = "Choose a start date from today onwards"
                                 showError = true
                             } else {
-                                val endDate = startDate.plusDays((totalDays - 1).toLong())
-                                val formatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
-                                val quest = QuestData(
-                                    id = UUID.randomUUID().toString(),
-                                    name = questName,
-                                    description = questDescription,
-                                    icon = selectedIcon,
-                                    iconColor = selectedColor,
-                                    totalDays = totalDays,
-                                    currentDay = 1,
-                                    daysLeft = totalDays,
-                                    startDate = startDate.format(formatter),
-                                    endDate = endDate.format(formatter),
-                                    isCompleted = false,
-                                    completionPercent = 0f,
-                                    failureMode = failureMode,
-                                    isFailed = false,
-                                    lastCompletionDate = null,
-                                    skippedDays = 0
-                                )
-                                onQuestCreated(quest)
-                                onDismiss()
+                                onSaveQuest(draft)
                             }
                         }
                     )
@@ -207,11 +233,11 @@ fun CreateQuestPanel(
 
             StepNavigationBar(
                 currentStep = currentStep,
-                totalSteps = 5,
+                totalSteps = steps.size,
                 onNext = {
                     var canProceed = true
 
-                    when (currentStep) {
+                    when (page) {
                         0 -> {
                             if (questName.isBlank()) {
                                 errorMessage = "Enter quest name"
@@ -235,8 +261,8 @@ fun CreateQuestPanel(
                         }
 
                         2 -> {
-                            if (totalDays < 1) {
-                                errorMessage = "Duration must be at least 1 day"
+                            if (totalDays !in minimumDuration..365) {
+                                errorMessage = "Choose a duration from $minimumDuration to 365 days"
                                 showError = true
                                 canProceed = false
                             } else {
@@ -246,14 +272,14 @@ fun CreateQuestPanel(
                         }
                     }
 
-                    if (canProceed && currentStep < 4) {
+                    if (canProceed && currentStep < steps.lastIndex) {
                         coroutineScope.launch {
                             pagerState.animateScrollToPage(currentStep + 1)
                         }
                     }
                 },
                 onBack = {
-                    if (currentStep > 0) {
+                    if (!isSaving && currentStep > 0) {
                         coroutineScope.launch {
                             pagerState.animateScrollToPage(currentStep - 1)
                         }
@@ -329,7 +355,7 @@ fun CreateQuestPanel(
         ) {
             QuickDaysContent(
                 onDaysSelected = {
-                    totalDays = it
+                    totalDays = it.coerceIn(minimumDuration, 365)
                     showQuickDaysDialog = false
                 },
                 onDismiss = { showQuickDaysDialog = false }

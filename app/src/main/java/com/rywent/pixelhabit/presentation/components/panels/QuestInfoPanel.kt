@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.Block
@@ -27,16 +28,20 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rywent.pixelhabit.presentation.screens.habits.components.QuestData
+import com.rywent.pixelhabit.presentation.screens.habits.components.QuestStatus
 import com.rywent.pixelhabit.presentation.screens.habits.creationPanels.quests.FailureMode
+import com.rywent.pixelhabit.presentation.screens.habits.infoPanels.quests.QuestTimeline
+import com.rywent.pixelhabit.data.utils.QuestUtils
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QuestInfoPanel(
     quest: QuestData,
+    today: LocalDate,
     onDismiss: () -> Unit,
+    onEdit: (QuestData) -> Unit,
     onIncrement: (String) -> Unit,
     onDelete: (QuestData) -> Unit
 ) {
@@ -45,18 +50,19 @@ fun QuestInfoPanel(
     var confirmText by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
 
-    val todayStr = LocalDate.now().format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
-    val alreadyCheckedInToday = quest.lastCompletionDate == todayStr
+    val status = quest.statusOn(today)
+    val alreadyCheckedInToday = quest.lastCompletionDate
+        ?.let { !today.isAfter(QuestUtils.parseSavedDate(it)) } == true
 
     val dateFormatter = DateTimeFormatter.ofPattern("d MMM yyyy")
     val startLocalDate = remember(quest.startDate) {
         runCatching {
-            LocalDate.parse(quest.startDate, DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+            QuestUtils.parseSavedDate(quest.startDate)
         }.getOrElse { LocalDate.now() }
     }
     val endLocalDate = remember(quest.endDate) {
         runCatching {
-            LocalDate.parse(quest.endDate, DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+            QuestUtils.parseSavedDate(quest.endDate)
         }.getOrElse { startLocalDate.plusDays((quest.totalDays - 1).toLong()) }
     }
 
@@ -75,17 +81,18 @@ fun QuestInfoPanel(
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Close
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End
             ) {
+                IconButton(onClick = { onEdit(quest) }) {
+                    Icon(Icons.Outlined.Edit, contentDescription = "Edit quest")
+                }
                 IconButton(onClick = onDismiss) {
                     Icon(Icons.Default.Close, contentDescription = "Close")
                 }
             }
 
-            // Icon
             Surface(
                 modifier = Modifier.size(90.dp),
                 shape = CircleShape,
@@ -103,7 +110,6 @@ fun QuestInfoPanel(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Name
             Text(
                 text = quest.name,
                 fontSize = 24.sp,
@@ -112,7 +118,6 @@ fun QuestInfoPanel(
                 textAlign = TextAlign.Center
             )
 
-            // Status badge
             Spacer(modifier = Modifier.height(8.dp))
             Surface(
                 shape = RoundedCornerShape(8.dp),
@@ -123,11 +128,7 @@ fun QuestInfoPanel(
                 }
             ) {
                 Text(
-                    text = when {
-                        quest.isCompleted -> "COMPLETED"
-                        quest.isFailed -> "FAILED"
-                        else -> "ACTIVE"
-                    },
+                    text = status.label,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
@@ -151,7 +152,6 @@ fun QuestInfoPanel(
 
             Spacer(modifier = Modifier.height(28.dp))
 
-            // Progress
             Text(
                 text = "Progress",
                 style = MaterialTheme.typography.titleMedium,
@@ -179,7 +179,7 @@ fun QuestInfoPanel(
                     ) {
                         Column {
                             Text(
-                                text = "Day ${quest.currentDay} of ${quest.totalDays}",
+                                text = "${quest.completedDays} of ${quest.totalDays} days",
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = quest.iconColor
@@ -187,7 +187,7 @@ fun QuestInfoPanel(
                             Text(
                                 text = if (quest.isCompleted) "Quest finished"
                                 else if (quest.isFailed) "Quest failed"
-                                else "${quest.daysLeft} days left",
+                                else "${quest.daysLeft} check-ins left",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -224,7 +224,50 @@ fun QuestInfoPanel(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Dates
+            if (!quest.isCompleted && !quest.isFailed) {
+                Button(
+                    onClick = { onIncrement(quest.id) },
+                    enabled = !alreadyCheckedInToday && !today.isBefore(startLocalDate),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    shape = RoundedCornerShape(26.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = quest.iconColor,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                ) {
+                    Icon(
+                        imageVector = if (alreadyCheckedInToday) Icons.Rounded.DoneAll else Icons.Rounded.Check,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = when {
+                            today.isBefore(startLocalDate) -> "Starts ${startLocalDate.format(dateFormatter)}"
+                            alreadyCheckedInToday -> "Done for today"
+                            else -> "Check in for today"
+                        },
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+            }
+
+            Text(
+                text = "Check-ins",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            QuestTimeline(quest, today)
+            Spacer(modifier = Modifier.height(24.dp))
+
             Text(
                 text = "Duration",
                 style = MaterialTheme.typography.titleMedium,
@@ -307,7 +350,6 @@ fun QuestInfoPanel(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Rules
             Text(
                 text = "Quest rules",
                 style = MaterialTheme.typography.titleMedium,
@@ -393,37 +435,6 @@ fun QuestInfoPanel(
 
             Spacer(modifier = Modifier.height(32.dp))
 
-            // Actions
-            if (!quest.isCompleted && !quest.isFailed) {
-                Button(
-                    onClick = { onIncrement(quest.id) },
-                    enabled = !alreadyCheckedInToday,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                    shape = RoundedCornerShape(26.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = quest.iconColor,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                ) {
-                    Icon(
-                        imageVector = if (alreadyCheckedInToday) Icons.Rounded.DoneAll else Icons.Rounded.Check,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = if (alreadyCheckedInToday) "Done for today" else "Complete today’s step",
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-            }
-
             OutlinedButton(
                 onClick = {
                     confirmText = ""
@@ -454,7 +465,6 @@ fun QuestInfoPanel(
         }
     }
 
-    // Delete confirmation
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = {
