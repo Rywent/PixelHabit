@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,10 +19,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rywent.pixelhabit.R
+import com.rywent.pixelhabit.ui.theme.StreakArtwork
 import com.rywent.pixelhabit.ui.theme.SurfaceElevation
 import com.rywent.pixelhabit.ui.theme.surfaceShadow
 
@@ -39,51 +40,47 @@ fun StreakCard(
 
     Box(
         modifier = modifier
-            .size(width = 290.dp, height = 240.dp),
+            .size(width = StreakArtwork.width.dp, height = StreakArtwork.height.dp),
         contentAlignment = Alignment.Center
     ) {
         Box(
             modifier = Modifier
-                .width(270.dp)
-                .height(170.dp)
+                .width(StreakArtwork.pillWidth.dp)
+                .height(StreakArtwork.pillHeight.dp)
                 .graphicsLayer {
-                    rotationZ = -36f
+                    rotationZ = StreakArtwork.pillAngle
                 }
-                .surfaceShadow(RoundedCornerShape(100.dp), SurfaceElevation.Prominent)
-                .clip(RoundedCornerShape(100.dp))
+                .surfaceShadow(RoundedCornerShape(StreakArtwork.pillRadius.dp), SurfaceElevation.Prominent)
+                .clip(RoundedCornerShape(StreakArtwork.pillRadius.dp))
                 .background(
                     Brush.linearGradient(
                         start = Offset(Float.POSITIVE_INFINITY, 0f),
                         end = Offset(0f, Float.POSITIVE_INFINITY),
-                        colors = listOf(
-                            scheme.surfaceContainerHigh,
-                            scheme.surfaceContainerHighest,
-                            scheme.surfaceContainerLow
-                        )
+                        colors = StreakArtwork.gradient(scheme)
                     )
                 )
         )
 
         Icon(
-            imageVector = Icons.Rounded.LocalFireDepartment,
+            painter = painterResource(R.drawable.widget_fire),
             contentDescription = null,
             tint = scheme.primary,
             modifier = Modifier
-                .size(115.dp)
-                .offset(x = (-35).dp, y = 28.dp)
+                .size(StreakArtwork.flameSize.dp)
+                .offset(x = StreakArtwork.flameOffsetX.dp, y = StreakArtwork.flameOffsetY.dp)
         )
 
         Text(
             text = currentStreak.toString(),
             color = scheme.primary,
-            fontSize = 65.sp,
+            fontSize = StreakArtwork.numberSize(currentStreak).sp,
             fontWeight = FontWeight.ExtraBold,
-            letterSpacing = (-4).sp,
+            letterSpacing = StreakArtwork.letterSpacing.sp,
             textAlign = TextAlign.Right,
             softWrap = false,
             modifier = Modifier
                 .width(130.dp)
-                .offset(x = 40.dp, y = (-20).dp)
+                .offset(x = StreakArtwork.numberOffsetX.dp, y = StreakArtwork.numberOffsetY.dp)
                 .wrapContentWidth(Alignment.CenterHorizontally)
         )
     }

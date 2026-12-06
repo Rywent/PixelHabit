@@ -125,7 +125,23 @@ class HabitWidgetUpdater @Inject constructor(
         val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         val colors = pixelHabitColors(context, appearance.themeMode.value.isDark(night == Configuration.UI_MODE_NIGHT_YES))
         for ((widget, ids) in installed) {
-            widgetManager.updateAppWidget(ids, habitWidgetViews(context, widget, data, colors))
+            val byBounds = ids.groupBy { id ->
+                val options = widgetManager.getAppWidgetOptions(id)
+                if (widget == HabitWidget.Streak) {
+                    WidgetBounds(
+                        options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 140),
+                        options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 120)
+                    )
+                } else {
+                    WidgetBounds(
+                        options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 220),
+                        options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 108)
+                    )
+                }
+            }
+            for ((bounds, widgetIds) in byBounds) {
+                widgetManager.updateAppWidget(widgetIds.toIntArray(), habitWidgetViews(context, widget, data, colors, bounds))
+            }
         }
     }
 

@@ -79,13 +79,13 @@
                 android:textSize="12sp" />
         </LinearLayout>
 
-        <ImageView
+        <LinearLayout
             android:id="@+id/widget_plot"
             android:layout_width="match_parent"
             android:layout_height="0dp"
+            android:layout_marginTop="6dp"
             android:layout_weight="1"
-            android:minHeight="20dp"
-            android:layout_marginTop="5dp"
-            android:scaleType="fitXY" />
+            android:gravity="bottom"
+            android:orientation="horizontal" />
     </LinearLayout>
 </FrameLayout>

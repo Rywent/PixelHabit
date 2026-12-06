@@ -8,7 +8,7 @@
     android:targetCellHeight="2"
     android:initialLayout="@layout/widget_streak"
     android:previewLayout="@layout/widget_streak"
-    android:previewImage="@drawable/widget_fire"
+    android:previewImage="@drawable/widget_streak_preview"
     android:description="@string/widget_streak_description"
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"

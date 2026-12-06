@@ -4,6 +4,7 @@ import com.rywent.pixelhabit.data.local.entity.HabitCompletionEntity
 import com.rywent.pixelhabit.data.local.entity.HabitEntity
 import com.rywent.pixelhabit.ui.theme.ThemeMode
 import com.rywent.pixelhabit.widgets.WIDGET_ACTIVITY_WEEKS
+import com.rywent.pixelhabit.widgets.WidgetBounds
 import com.rywent.pixelhabit.widgets.habitWidgetData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -72,6 +73,14 @@ class HabitWidgetDataTest {
         assertFalse(ThemeMode.Light.isDark(true))
         assertTrue(ThemeMode.Dark.isDark(false))
         assertTrue(ThemeMode.System.isDark(true))
+    }
+
+    @Test
+    fun heatmapUsesSquareCellsWithinBothWidgetDimensions() {
+        assertEquals(7, WidgetBounds(180, 108).heatmapCellDp())
+        assertEquals(10, WidgetBounds(240, 130).heatmapCellDp())
+        assertEquals(7, WidgetBounds(340, 108).heatmapCellDp())
+        assertEquals(14, WidgetBounds(460, 220).heatmapCellDp())
     }
 
     private fun habit(id: String) = HabitEntity(
