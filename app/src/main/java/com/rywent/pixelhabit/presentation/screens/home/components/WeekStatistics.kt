@@ -28,7 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -37,10 +36,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.rywent.pixelhabit.ui.theme.adaptiveShadowColor
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import androidx.compose.ui.graphics.Color as ComposeColor
 
 @Composable
 fun WeekStatistics(
@@ -82,19 +79,11 @@ fun WeekStatistics(
         )
     )
 
-    val shadowColor = adaptiveShadowColor()
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .shadow(
-                elevation = 6.dp,
-                shape = RoundedCornerShape(16.dp),
-                clip = false,
-                ambientColor = shadowColor,
-                spotColor = shadowColor
-            )
             .background(gradientBrush)
     ) {
         val headerAction = if (onWeekClick == null) Modifier else {
@@ -231,13 +220,6 @@ private fun getAdaptiveTextColor(backgroundColor: Color): Color {
 
     return if (luminance > 0.5f) Color.Black else Color.White
 }
-fun ComposeColor.luminance(): Float {
-    val r = red
-    val g = green
-    val b = blue
-    return 0.299f * r + 0.587f * g + 0.114f * b
-}
-
 private fun calculateTargetHeight(day: DayStat, maxValue: Float): Float {
     val minHeight = 8f
     val maxHeight = 160f

@@ -21,11 +21,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.rywent.pixelhabit.ui.theme.adaptiveShadowColor
+import com.rywent.pixelhabit.ui.theme.SurfaceElevation
+import com.rywent.pixelhabit.ui.theme.surfaceShadow
 
 @Composable
 fun TimerControls(
@@ -36,7 +36,6 @@ fun TimerControls(
     modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
-    val shadow = adaptiveShadowColor()
 
     Row(
         modifier = modifier,
@@ -55,7 +54,7 @@ fun TimerControls(
         Box(
             modifier = Modifier
                 .size(76.dp)
-                .shadow(12.dp, CircleShape, ambientColor = shadow, spotColor = shadow)
+                .surfaceShadow(CircleShape, SurfaceElevation.Prominent)
                 .clip(CircleShape)
                 .background(scheme.primary)
                 .clickable(
@@ -93,11 +92,10 @@ private fun ControlButton(
     iconTint: androidx.compose.ui.graphics.Color,
     onClick: () -> Unit
 ) {
-    val shadow = adaptiveShadowColor()
     Box(
         modifier = Modifier
             .size(size)
-            .shadow(6.dp, CircleShape, ambientColor = shadow, spotColor = shadow)
+            .surfaceShadow(CircleShape)
             .clip(CircleShape)
             .background(background)
             .clickable(

@@ -24,13 +24,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.rywent.pixelhabit.ui.theme.adaptiveShadowColor
 
 @Composable
 public fun LinkedHabitCard(
@@ -41,13 +39,11 @@ public fun LinkedHabitCard(
     modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
-    val shadow = adaptiveShadowColor()
     val hasHabit = !habitName.isNullOrBlank()
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(4.dp, RoundedCornerShape(20.dp), ambientColor = shadow, spotColor = shadow)
             .clip(RoundedCornerShape(20.dp))
             .background(scheme.surfaceContainerHigh)
             .clickable { if (!hasHabit) onLinkClick() }

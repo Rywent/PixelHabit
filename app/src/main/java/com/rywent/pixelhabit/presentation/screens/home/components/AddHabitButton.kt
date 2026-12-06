@@ -16,11 +16,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
-import com.rywent.pixelhabit.ui.theme.adaptiveStandoutShadowColor
+import com.rywent.pixelhabit.ui.theme.SurfaceElevation
+import com.rywent.pixelhabit.ui.theme.surfaceShadow
 
 @Composable
 fun AddHabitButton(
@@ -28,20 +28,13 @@ fun AddHabitButton(
     onAddHabit: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
-    val shadowColor = adaptiveStandoutShadowColor()
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
 
     Box(
         modifier = modifier
             .size(110.dp)
-            .shadow(
-                elevation = 12.dp,
-                shape = CircleShape,
-                clip = false,
-                ambientColor = shadowColor,
-                spotColor = shadowColor
-            )
+            .surfaceShadow(CircleShape, SurfaceElevation.Prominent)
             .clip(CircleShape)
             .background(scheme.primary)
             .clickable(

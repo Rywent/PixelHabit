@@ -18,12 +18,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rywent.pixelhabit.presentation.screens.focus.FocusMode
-import com.rywent.pixelhabit.ui.theme.adaptiveShadowColor
 
 @Composable
 fun ModeSelector(
@@ -33,7 +31,6 @@ fun ModeSelector(
     modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
-    val shadow = adaptiveShadowColor()
 
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -44,12 +41,6 @@ fun ModeSelector(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .shadow(
-                        elevation = if (isSelected) 6.dp else 2.dp,
-                        shape = RoundedCornerShape(16.dp),
-                        ambientColor = shadow,
-                        spotColor = shadow
-                    )
                     .clip(RoundedCornerShape(16.dp))
                     .background(
                         if (isSelected) scheme.primaryContainer

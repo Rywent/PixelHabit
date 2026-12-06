@@ -17,7 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -32,6 +31,7 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+import com.rywent.pixelhabit.ui.theme.surfaceShadow
 
 private const val DAYS_IN_WEEK = 7
 
@@ -184,7 +184,7 @@ fun ActivityHeatmap(
                         }
 
                         Surface(
-                            modifier = Modifier.shadow(8.dp, RoundedCornerShape(12.dp)),
+                            modifier = Modifier.surfaceShadow(RoundedCornerShape(12.dp)),
                             shape = RoundedCornerShape(12.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             tonalElevation = 4.dp

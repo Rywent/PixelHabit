@@ -11,7 +11,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -27,12 +26,7 @@ fun CategoryChoiceCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .aspectRatio(0.95f)
-            .shadow(
-                elevation = if (isSelected) 10.dp else 4.dp,
-                shape = RoundedCornerShape(28.dp),
-                spotColor = lifestyle.iconColor.copy(alpha = 0.3f)
-            ),
+            .aspectRatio(0.95f),
         shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh

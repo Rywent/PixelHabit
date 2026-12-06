@@ -25,6 +25,7 @@ import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.rywent.pixelhabit.presentation.navigation.Screen
 import com.rywent.pixelhabit.presentation.navigation.navigateToTopLevelSafely
+import com.rywent.pixelhabit.ui.theme.surfaceShadow
 
 @Composable
 fun MainBottomNavigationBar(
@@ -59,11 +60,11 @@ fun MainBottomNavigationBar(
         modifier = modifier
             .fillMaxWidth()
             .height(120.dp)
-            .padding(bottom = 30.dp, start = 10.dp, end = 10.dp),
+            .padding(bottom = 30.dp, start = 10.dp, end = 10.dp)
+            .surfaceShadow(RoundedCornerShape(32.dp)),
         shape = RoundedCornerShape(32.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
-        tonalElevation = 6.dp,
-        shadowElevation = 8.dp
+        tonalElevation = 6.dp
     ) {
         NavigationBar(
             containerColor = Color.Transparent,

@@ -28,13 +28,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.rywent.pixelhabit.ui.theme.adaptiveShadowColor
+import com.rywent.pixelhabit.ui.theme.SurfaceElevation
+import com.rywent.pixelhabit.ui.theme.surfaceShadow
 
 @Composable
 fun SessionInterruptedOverlay(
@@ -42,7 +42,6 @@ fun SessionInterruptedOverlay(
     onCancel: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
-    val shadow = adaptiveShadowColor()
     val alpha = remember { Animatable(0f) }
     val scale = remember { Animatable(0.94f) }
 
@@ -67,7 +66,7 @@ fun SessionInterruptedOverlay(
                     scaleY = scale.value
                     this.alpha = alpha.value
                 }
-                .shadow(10.dp, RoundedCornerShape(28.dp), ambientColor = shadow, spotColor = shadow),
+                .surfaceShadow(RoundedCornerShape(28.dp), SurfaceElevation.Prominent),
             shape = RoundedCornerShape(28.dp),
             color = scheme.surfaceContainerHigh,
             tonalElevation = 3.dp

@@ -11,7 +11,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -41,7 +40,6 @@ fun StepQuestNameAndIcon(
         Box(
             modifier = Modifier
                 .size(128.dp)
-                .shadow(12.dp, CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
                 .border(8.dp, selectedColor.copy(alpha = 0.25f), CircleShape),
             contentAlignment = Alignment.Center

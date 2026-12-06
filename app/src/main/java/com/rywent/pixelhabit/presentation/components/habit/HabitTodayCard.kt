@@ -44,7 +44,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -59,7 +58,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rywent.pixelhabit.presentation.components.customElements.RoundedCheckbox
-import com.rywent.pixelhabit.ui.theme.adaptiveShadowColor
 import kotlin.math.roundToInt
 
 @Composable
@@ -75,7 +73,6 @@ fun HabitTodayCard(
     onPostpone: (() -> Unit)? = null
 ) {
     val scheme = MaterialTheme.colorScheme
-    val shadowColor = adaptiveShadowColor()
     val hapticFeedback = LocalHapticFeedback.current
     val hasReachedThreshold = remember { mutableStateOf(false) }
 
@@ -175,17 +172,6 @@ fun HabitTodayCard(
                 .fillMaxSize()
                 .offset { IntOffset(offsetX.roundToInt(), 0) }
                 .scale(scaleX = scaleX, scaleY = scaleY)
-                .shadow(
-                    elevation = when {
-                        isPostponed -> 4.dp
-                        isCompleted -> 2.dp
-                        else -> 8.dp
-                    },
-                    shape = RoundedCornerShape(30.dp),
-                    clip = false,
-                    ambientColor = shadowColor,
-                    spotColor = shadowColor
-                )
                 .clip(RoundedCornerShape(30.dp))
                 .background(
                     Brush.linearGradient(

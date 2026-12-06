@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import com.rywent.pixelhabit.ui.theme.SurfaceElevation
 
 enum class LifestyleSort(val label: String) {
     Name("Name"),
@@ -54,7 +55,7 @@ fun <T> ListSortButton(selected: T, options: List<T>, label: (T) -> String, onSe
             offset = DpOffset(0.dp, 6.dp),
             shape = RoundedCornerShape(24.dp),
             containerColor = colors.surfaceContainerHigh,
-            shadowElevation = 6.dp
+            shadowElevation = SurfaceElevation.Floating.depth
         ) {
             for (option in options) {
                 val isSelected = option == selected

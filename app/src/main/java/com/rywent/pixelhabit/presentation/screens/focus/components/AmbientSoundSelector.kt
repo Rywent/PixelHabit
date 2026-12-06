@@ -23,12 +23,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rywent.pixelhabit.presentation.screens.focus.AmbientSound
-import com.rywent.pixelhabit.ui.theme.adaptiveShadowColor
 
 @Composable
 fun AmbientSoundSelector(
@@ -38,7 +36,6 @@ fun AmbientSoundSelector(
     modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
-    val shadow = adaptiveShadowColor()
 
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
@@ -68,12 +65,6 @@ fun AmbientSoundSelector(
                     Box(
                         modifier = Modifier
                             .size(52.dp)
-                            .shadow(
-                                elevation = if (isSelected) 8.dp else 2.dp,
-                                shape = CircleShape,
-                                ambientColor = shadow,
-                                spotColor = shadow
-                            )
                             .clip(CircleShape)
                             .background(
                                 if (isSelected) scheme.primary

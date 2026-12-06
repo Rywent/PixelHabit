@@ -20,9 +20,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.dp
-import com.rywent.pixelhabit.ui.theme.adaptiveShadowColor
+import com.rywent.pixelhabit.ui.theme.surfaceShadow
 
 
 @Composable
@@ -33,7 +32,6 @@ fun HeaderButtons(
     modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
-    val shadowColor = adaptiveShadowColor()
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -44,13 +42,7 @@ fun HeaderButtons(
         FilledTonalButton(
             onClick = onClickAppVersion,
             shape = RoundedCornerShape(50.dp),
-            modifier = Modifier.shadow(
-                elevation = 3.dp,
-                shape = RoundedCornerShape(50.dp),
-                clip = false,
-                ambientColor = shadowColor,
-                spotColor = shadowColor
-            ),
+            modifier = Modifier.surfaceShadow(RoundedCornerShape(50.dp)),
             colors = ButtonDefaults.filledTonalButtonColors(
                 containerColor = scheme.surfaceContainer,
                 contentColor = scheme.onSurfaceVariant
@@ -69,13 +61,7 @@ fun HeaderButtons(
             onClick = onClickSettings,
             shape = RoundedCornerShape(50.dp),
             contentPadding = PaddingValues(12.dp),
-            modifier = Modifier.shadow(
-                elevation = 3.dp,
-                shape = RoundedCornerShape(50.dp),
-                clip = false,
-                ambientColor = shadowColor,
-                spotColor = shadowColor
-            ),
+            modifier = Modifier.surfaceShadow(RoundedCornerShape(50.dp)),
             colors = ButtonDefaults.filledTonalButtonColors(
                 containerColor = scheme.surfaceContainer,
                 contentColor = scheme.onSurfaceVariant

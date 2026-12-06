@@ -59,8 +59,7 @@ fun QuestCard(
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = scheme.surfaceContainer),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        colors = CardDefaults.cardColors(containerColor = scheme.surfaceContainer)
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().then(action).padding(16.dp),

@@ -15,7 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -25,7 +24,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rywent.pixelhabit.presentation.components.customElements.CustomCircularProgress
-import com.rywent.pixelhabit.ui.theme.adaptiveShadowColor
 
 @Composable
 fun HabitCard(
@@ -34,18 +32,11 @@ fun HabitCard(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
-    val shadowColor = adaptiveShadowColor()
     val interactionSource = remember { MutableInteractionSource() }
 
     Card(
         modifier = modifier
-            .fillMaxWidth()
-            .shadow(
-                elevation = 6.dp,
-                shape = RoundedCornerShape(32.dp),
-                spotColor = shadowColor.copy(alpha = 0.5f),
-                ambientColor = shadowColor.copy(alpha = 0.3f)
-            ),
+            .fillMaxWidth(),
         shape = RoundedCornerShape(32.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer

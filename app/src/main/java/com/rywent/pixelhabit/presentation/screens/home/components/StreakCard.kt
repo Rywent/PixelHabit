@@ -18,7 +18,6 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
@@ -26,7 +25,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.rywent.pixelhabit.ui.theme.adaptiveStandoutShadowColor
+import com.rywent.pixelhabit.ui.theme.SurfaceElevation
+import com.rywent.pixelhabit.ui.theme.surfaceShadow
 
 
 @Composable
@@ -36,7 +36,6 @@ fun StreakCard(
     onStreakClick: () -> Unit = {}
 ) {
     val scheme = MaterialTheme.colorScheme
-    val shadowColor = adaptiveStandoutShadowColor()
 
     Box(
         modifier = modifier
@@ -50,13 +49,7 @@ fun StreakCard(
                 .graphicsLayer {
                     rotationZ = -36f
                 }
-                .shadow(
-                    elevation = 12.dp,
-                    shape = RoundedCornerShape(100.dp),
-                    clip = false,
-                    ambientColor = shadowColor,
-                    spotColor = shadowColor
-                )
+                .surfaceShadow(RoundedCornerShape(100.dp), SurfaceElevation.Prominent)
                 .clip(RoundedCornerShape(100.dp))
                 .background(
                     Brush.linearGradient(
