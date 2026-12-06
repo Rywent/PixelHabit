@@ -19,6 +19,14 @@
             {
               "title": "Quest Check-ins",
               "description": "Check in once a day and see your progress on a calendar. Choose strict rules or let the finish date move when you miss a day."
+            },
+            {
+              "title": "Home Screen Widgets",
+              "description": "Add Streak, Week Statistics, or a 16-week activity heatmap to your home screen. Tap a widget to open its matching view in PixelHabit."
+            },
+            {
+              "title": "App Theme",
+              "description": "Choose a light or dark theme, or follow your system setting. The app and widgets share the same color palette."
             }
           ]
         },
@@ -29,6 +37,18 @@
             {
               "title": "Quest Preview and Editing",
               "description": "Preview the card that will appear in Habits and edit quest details while keeping your check-ins and original rules."
+            },
+            {
+              "title": "Quest Overview",
+              "description": "See today's remaining check-ins, activity over the last seven days, and recent finishes. Sort your quests or start another run from the history."
+            },
+            {
+              "title": "Lifestyle Tags",
+              "description": "Sort and pin your tags, open their habits, or move habits to another tag."
+            },
+            {
+              "title": "Card Styling",
+              "description": "Lists and statistics use tonal surfaces. Floating controls and the Streak card have softer shadows in both themes."
             },
             {
               "title": "Backup and Restore",
@@ -47,6 +67,18 @@
             {
               "title": "Progress and Upgrades",
               "description": "Repeated taps no longer count the same habit or quest check-in twice. Database upgrades keep your existing history."
+            },
+            {
+              "title": "Streak History",
+              "description": "Long streaks keep their full history. Undoing today's check-ins restores the previous count without a lost-streak warning."
+            },
+            {
+              "title": "Widget Clarity",
+              "description": "Weekly bars, weekday labels, and heatmap cells stay crisp when resized. The Streak widget uses the same slanted card and flame as Home."
+            },
+            {
+              "title": "Motivational Messages",
+              "description": "Morning and evening messages continue on later days, including after a device restart."
             }
           ]
         }
