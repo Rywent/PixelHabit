@@ -5,20 +5,46 @@
       "releaseDate": "December 9, 2026",
       "sections": [
         {
+          "header": "Features",
+          "icon": "star",
+          "items": [
+            {
+              "title": "Welcome to PixelHabit",
+              "description": "Choose your name, try the light and dark themes, and set up habit reminders. Start with a reading, walking, or water habit, or open Home and add your own later."
+            },
+            {
+              "title": "Updates from GitHub",
+              "description": "Check for a newer release in Settings and download it inside PixelHabit. Android installs it over your existing copy to keep your habits and progress."
+            },
+            {
+              "title": "Flexible Habits",
+              "description": "Check in whenever you like, follow a schedule, or set a weekly or monthly goal."
+            }
+          ]
+        },
+        {
           "header": "Improvements",
           "icon": "upgrade",
           "items": [
             {
-              "title": "Welcome to PixelHabit",
-              "description": "Set an optional display name and choose a theme when getting started. Change your name anytime from Settings."
+              "title": "Home Greeting",
+              "description": "Use your name and the time of day in the greeting. Adjust the greeting and date from Profile settings."
             },
             {
-              "title": "Flexible Habit Tracking",
-              "description": "Log habits whenever you like, follow a schedule, or set a weekly or monthly check-in goal."
+              "title": "Lifestyle Overview",
+              "description": "See how many habits are in a lifestyle, what you’ve completed today, and your check-ins this week and month."
             },
             {
-              "title": "Habit Categories",
-              "description": "Create a category from the habit form and keep working on the same draft."
+              "title": "Week Statistics",
+              "description": "See daily counts and find today at a glance. The Home chart and widget use the same colors and scale."
+            },
+            {
+              "title": "Backup Details",
+              "description": "Review what’s in a backup and expand the details you want to inspect before restoring it."
+            },
+            {
+              "title": "Settings Transitions",
+              "description": "App theme and Welcome Guide open and close with the same transition as Settings."
             }
           ]
         },
@@ -27,12 +53,20 @@
           "icon": "bug_report",
           "items": [
             {
-              "title": "Habit Form",
-              "description": "Swiping down no longer closes the habit form."
+              "title": "Habit, Quest, and Lifestyle Drafts",
+              "description": "Swiping no longer closes a draft. You can also create a full Lifestyle from the habit form and pick up where you left off."
+            },
+            {
+              "title": "Streak Animation",
+              "description": "Swipe the streak panel up or tap Close to dismiss it."
             },
             {
               "title": "Routine Tabs",
-              "description": "The routine screen has a clearer title and tabs that fit across the screen."
+              "description": "Switching tabs uses the original animation and haptic feedback."
+            },
+            {
+              "title": "Backup Scrolling",
+              "description": "The backup panel stays in place while you scroll. Long previews load rows as you reach them."
             }
           ]
         }

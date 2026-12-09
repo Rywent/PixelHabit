@@ -10,6 +10,8 @@ import com.rywent.pixelhabit.data.utils.QuestUtils
 import com.rywent.pixelhabit.data.utils.habitReminderTime
 import com.rywent.pixelhabit.data.utils.nextReminder
 import com.rywent.pixelhabit.data.utils.parseHabitTime
+import com.rywent.pixelhabit.presentation.screens.home.greetingForHour
+import com.rywent.pixelhabit.presentation.screens.home.normalizeDisplayName
 import com.rywent.pixelhabit.presentation.screens.home.panels.weekStatistics.StatisticsPeriod
 import com.rywent.pixelhabit.presentation.screens.home.panels.weekStatistics.calculateStatistics
 import com.rywent.pixelhabit.presentation.screens.home.panels.weekStatistics.runningTotal
@@ -23,6 +25,26 @@ import java.time.LocalTime
 import java.time.ZonedDateTime
 
 class ReleaseBehaviorTest {
+    @Test
+    fun displayNameTrimsWhitespaceAndKeepsWholeUnicodeCharacters() {
+        assertEquals("", normalizeDisplayName(" \t "))
+        assertEquals("Ирина", normalizeDisplayName("  Ирина  "))
+        val name = "a".repeat(39) + "🌱"
+        assertEquals(name, normalizeDisplayName(name + "b"))
+    }
+
+    @Test
+    fun greetingChangesAtTheStartOfEachPartOfTheDay() {
+        assertEquals("Good night", greetingForHour(4))
+        assertEquals("Good morning", greetingForHour(5))
+        assertEquals("Good morning", greetingForHour(11))
+        assertEquals("Good afternoon", greetingForHour(12))
+        assertEquals("Good afternoon", greetingForHour(17))
+        assertEquals("Good evening", greetingForHour(18))
+        assertEquals("Good evening", greetingForHour(21))
+        assertEquals("Good night", greetingForHour(22))
+    }
+
     @Test
     fun storedColorsAcceptRawAndComposeArgbValues() {
         val color = Color(0xFF64B5A7)
