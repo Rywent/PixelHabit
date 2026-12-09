@@ -1,6 +1,5 @@
 package com.rywent.pixelhabit.presentation.components.panels
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -104,23 +103,22 @@ fun CreateQuestPanel(
     var showError by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf("") }
 
-    BackHandler(onBack = {
-        if (isSaving) return@BackHandler
-        if (currentStep > 0) {
-            coroutineScope.launch {
-                pagerState.animateScrollToPage(currentStep - 1)
-            }
-        } else {
-            onDismiss()
-        }
-    })
+    val hasChanges = questName != initial?.name.orEmpty() ||
+        questDescription != initial?.description.orEmpty() ||
+        selectedIcon != (initial?.icon ?: Icons.Outlined.Explore) ||
+        selectedColor != (initial?.iconColor ?: defaultColor) ||
+        totalDays != (initial?.totalDays ?: 7) ||
+        startDate != originalStart ||
+        failureMode != (initial?.failureMode ?: FailureMode.SHIFT)
 
-    ModalBottomSheet(
-        onDismissRequest = { if (!isSaving) onDismiss() },
-        sheetGesturesEnabled = !isSaving,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
+    DraftFormSheet(
+        onDismiss = onDismiss,
+        hasChanges = hasChanges,
+        isSaving = isSaving,
+        onPreviousStep = if (currentStep > 0) {
+            { coroutineScope.launch { pagerState.animateScrollToPage(currentStep - 1) } }
+        } else null
+    ) { requestClose ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -142,7 +140,7 @@ fun CreateQuestPanel(
                     fontSize = 32.sp,
                     fontWeight = FontWeight.Medium
                 )
-                IconButton(onClick = onDismiss, enabled = !isSaving) {
+                IconButton(onClick = requestClose, enabled = !isSaving) {
                     Icon(Icons.Default.Close, contentDescription = "Close")
                 }
             }

@@ -3,12 +3,16 @@ package com.rywent.pixelhabit.presentation.screens.settings.components
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.Label
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -53,10 +57,22 @@ fun BackupPanel(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetGesturesEnabled = false,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = MaterialTheme.colorScheme.surface,
-        dragHandle = { SheetDragHandle() }
+        dragHandle = null
     ) {
+        val preview = importState as? ImportState.ReadyForImport
+        if (preview != null) {
+            BackupDetails(
+                summary = preview.backupSummary,
+                onRestore = onApplyImport,
+                onCancel = onCancelImport
+            )
+            return@ModalBottomSheet
+        }
+
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
@@ -66,15 +82,20 @@ fun BackupPanel(
         ) {
             item {
                 Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "Backup & Restore",
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        IconButton(onClick = onDismiss) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Close backup")
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Backup & Restore",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Secure your progress or restore from a previous backup",
+                        text = "Export a copy to Downloads before reinstalling, or restore from an existing backup.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -152,7 +173,7 @@ fun BackupPanel(
                         }
 
                         Icon(
-                            Icons.Rounded.ArrowForward,
+                            Icons.AutoMirrored.Rounded.ArrowForward,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                             modifier = Modifier.size(20.dp)
@@ -268,7 +289,7 @@ fun BackupPanel(
                         }
 
                         Icon(
-                            Icons.Rounded.ArrowForward,
+                            Icons.AutoMirrored.Rounded.ArrowForward,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                             modifier = Modifier.size(20.dp)
@@ -278,15 +299,6 @@ fun BackupPanel(
             }
 
             when (val state = importState) {
-                is ImportState.ReadyForImport -> {
-                    item {
-                        BackupPreviewCard(
-                            backupSummary = state.backupSummary,
-                            onApplyImport = onApplyImport,
-                            onCancelImport = onCancelImport
-                        )
-                    }
-                }
                 is ImportState.Success -> {
                     item {
                         SuccessAlertCard(
@@ -400,391 +412,323 @@ private fun ErrorAlertCard(title: String, message: String) {
 }
 
 @Composable
-private fun BackupPreviewCard(
-    backupSummary: BackupSummary,
-    onApplyImport: () -> Unit,
-    onCancelImport: () -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-        ),
-        elevation = CardDefaults.cardElevation(2.dp)
+private fun BackupDetails(summary: BackupSummary, onRestore: () -> Unit, onCancel: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    var expandedSections by rememberSaveable(summary.metadata.exportDate) {
+        mutableStateOf(arrayListOf<String>())
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth().fillMaxHeight(.9f).navigationBarsPadding()
     ) {
         Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            BackupMetadataHeader(backupSummary)
+            Text("Backup details", style = MaterialTheme.typography.headlineSmall)
+            Text(
+                text = "Saved ${formatDate(summary.metadata.exportDate)}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant
+            )
+        }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(24.dp),
+                    color = colors.surfaceContainerHigh
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        BackupMetric(summary.totalHabits, "Habits", Modifier.weight(1f))
+                        BackupMetric(summary.totalCompletions, "Check-ins", Modifier.weight(1f))
+                        BackupMetric(summary.totalQuests, "Quests", Modifier.weight(1f))
+                    }
+                }
+            }
+
+            backupSections(summary, expandedSections) { title ->
+                expandedSections = ArrayList(
+                    if (title in expandedSections) expandedSections - title else expandedSections + title
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 10.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            HorizontalDivider()
+            Text(
+                "Restoring replaces the current data on this device.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                Button(onClick = onRestore, modifier = Modifier.weight(1f)) { Text("Restore backup") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BackupMetric(value: Int, label: String, modifier: Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(value.toString(), style = MaterialTheme.typography.headlineMedium)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+private fun LazyListScope.backupSections(
+    backupSummary: BackupSummary,
+    expandedSections: List<String>,
+    onToggle: (String) -> Unit
+) {
+    backupSection(
+        title = "Users",
+        icon = Icons.Rounded.People,
+        rows = backupSummary.users,
+        count = backupSummary.users.size,
+        expandedSections = expandedSections,
+        onToggle = onToggle
+    ) { user ->
+        ListItem(
+            headlineContent = { Text(user.name, fontWeight = FontWeight.Medium) },
+            supportingContent = {
+                Text("Current streak: ${user.currentStreak} days • Best streak: ${user.bestStreak} days")
+            },
+            leadingContent = {
+                Icon(Icons.Rounded.Person, contentDescription = null)
+            }
+        )
+    }
+
+    backupSection(
+        title = "Lifestyles",
+        icon = Icons.Rounded.Category,
+        rows = backupSummary.lifestyles,
+        count = backupSummary.lifestyles.size,
+        expandedSections = expandedSections,
+        onToggle = onToggle
+    ) { lifestyle ->
+        ListItem(
+            headlineContent = { Text(lifestyle.name, fontWeight = FontWeight.Medium) },
+            supportingContent = {
+                if (lifestyle.description.isNotEmpty()) {
+                    Text(lifestyle.description.take(100), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            },
+            leadingContent = {
+                Icon(Icons.AutoMirrored.Rounded.Label, contentDescription = null)
+            },
+            trailingContent = {
+                if (!lifestyle.isActive) {
+                    Text("Inactive", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        )
+    }
+
+    backupSection(
+        title = "Habits",
+        icon = Icons.Rounded.CheckCircle,
+        rows = backupSummary.habits,
+        count = backupSummary.habits.size,
+        expandedSections = expandedSections,
+        onToggle = onToggle
+    ) { habit ->
+        ListItem(
+            headlineContent = { Text(habit.name, fontWeight = FontWeight.Medium) },
+            supportingContent = {
+                Column {
+                    Text("${habit.frequency} • ${habit.timeOfDay}", style = MaterialTheme.typography.bodySmall)
+                    if (habit.weeklyGoal > 0) {
+                        Text("Weekly progress: ${habit.weeklyDone}/${habit.weeklyGoal}", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text("Current streak: ${habit.currentStreak} days", style = MaterialTheme.typography.bodySmall)
+                    if (habit.lifestyleName != null) {
+                        Text("Lifestyle: ${habit.lifestyleName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            },
+            leadingContent = {
+                Icon(Icons.Rounded.Task, contentDescription = null)
+            }
+        )
+    }
+
+    backupSection(
+        title = "Habit Completions",
+        icon = Icons.Rounded.CalendarMonth,
+        rows = backupSummary.completions,
+        count = backupSummary.totalCompletions,
+        expandedSections = expandedSections,
+        onToggle = onToggle
+    ) { completion ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp, horizontal = 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = formatCompletionDate(completion.date),
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Badge(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
             ) {
-                StatsItem(
-                    icon = Icons.Rounded.Person,
-                    value = backupSummary.totalUsers.toString(),
-                    label = "Users"
-                )
-                StatsItem(
-                    icon = Icons.Rounded.Category,
-                    value = backupSummary.totalLifestyles.toString(),
-                    label = "Lifestyles"
-                )
-                StatsItem(
-                    icon = Icons.Rounded.CheckCircle,
-                    value = backupSummary.totalHabits.toString(),
-                    label = "Habits"
-                )
-                StatsItem(
-                    icon = Icons.Rounded.EmojiEvents,
-                    value = "${backupSummary.completedQuests}/${backupSummary.totalQuests}",
-                    label = "Quests"
-                )
+                Text("${completion.count} completed")
             }
+        }
+    }
 
-            if (backupSummary.users.isNotEmpty()) {
-                SectionCard(
-                    title = "Users",
-                    icon = Icons.Rounded.People,
-                    count = backupSummary.users.size
+    backupSection(
+        title = "Quests",
+        icon = Icons.Rounded.EmojiEvents,
+        rows = backupSummary.quests,
+        count = backupSummary.quests.size,
+        expandedSections = expandedSections,
+        onToggle = onToggle
+    ) { quest ->
+        ListItem(
+            headlineContent = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    backupSummary.users.forEach { user ->
-                        ListItem(
-                            headlineContent = { Text(user.name, fontWeight = FontWeight.Medium) },
-                            supportingContent = {
-                                Text("Current streak: ${user.currentStreak} days • Best streak: ${user.bestStreak} days")
-                            },
-                            leadingContent = {
-                                Icon(Icons.Rounded.Person, contentDescription = null)
-                            }
-                        )
-                    }
-                }
-            }
-
-            if (backupSummary.lifestyles.isNotEmpty()) {
-                SectionCard(
-                    title = "Lifestyles",
-                    icon = Icons.Rounded.Category,
-                    count = backupSummary.lifestyles.size
-                ) {
-                    backupSummary.lifestyles.forEach { lifestyle ->
-                        ListItem(
-                            headlineContent = { Text(lifestyle.name, fontWeight = FontWeight.Medium) },
-                            supportingContent = {
-                                if (lifestyle.description.isNotEmpty()) {
-                                    Text(lifestyle.description.take(100), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                }
-                            },
-                            leadingContent = {
-                                Icon(Icons.Rounded.Label, contentDescription = null)
-                            },
-                            trailingContent = {
-                                if (!lifestyle.isActive) {
-                                    Text("Inactive", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
-                                }
-                            }
-                        )
-                    }
-                }
-            }
-
-            if (backupSummary.habits.isNotEmpty()) {
-                SectionCard(
-                    title = "Habits",
-                    icon = Icons.Rounded.CheckCircle,
-                    count = backupSummary.habits.size
-                ) {
-                    backupSummary.habits.forEach { habit ->
-                        ListItem(
-                            headlineContent = { Text(habit.name, fontWeight = FontWeight.Medium) },
-                            supportingContent = {
-                                Column {
-                                    Text("${habit.frequency} • ${habit.timeOfDay}", style = MaterialTheme.typography.bodySmall)
-                                    if (habit.weeklyGoal > 0) {
-                                        Text("Weekly progress: ${habit.weeklyDone}/${habit.weeklyGoal}", style = MaterialTheme.typography.bodySmall)
-                                    }
-                                    Text("Current streak: ${habit.currentStreak} days", style = MaterialTheme.typography.bodySmall)
-                                    if (habit.lifestyleName != null) {
-                                        Text("Lifestyle: ${habit.lifestyleName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                                    }
-                                }
-                            },
-                            leadingContent = {
-                                Icon(Icons.Rounded.Task, contentDescription = null)
-                            }
-                        )
-                    }
-                }
-            }
-
-            if (backupSummary.completions.isNotEmpty()) {
-                SectionCard(
-                    title = "Habit Completions",
-                    icon = Icons.Rounded.CalendarMonth,
-                    count = backupSummary.completions.sumOf { it.count }
-                ) {
-                    backupSummary.completions.forEach { completion ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 8.dp, horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                    Text(quest.name, fontWeight = FontWeight.Medium)
+                    if (quest.isCompleted) {
+                        Badge(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.primary
                         ) {
-                            Text(
-                                text = formatCompletionDate(completion.date),
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            Badge(
-                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                            ) {
-                                Text("${completion.count} completed")
-                            }
+                            Text("Completed")
                         }
                     }
                 }
-            }
-
-            if (backupSummary.quests.isNotEmpty()) {
-                SectionCard(
-                    title = "Quests",
-                    icon = Icons.Rounded.EmojiEvents,
-                    count = backupSummary.quests.size
-                ) {
-                    backupSummary.quests.forEach { quest ->
-                        ListItem(
-                            headlineContent = {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(quest.name, fontWeight = FontWeight.Medium)
-                                    if (quest.isCompleted) {
-                                        Badge(
-                                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                            contentColor = MaterialTheme.colorScheme.primary
-                                        ) {
-                                            Text("Completed")
-                                        }
-                                    }
-                                }
-                            },
-                            supportingContent = {
-                                Column {
-                                    LinearProgressIndicator(
-                                        progress = { quest.completionPercent / 100f },
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                        color = MaterialTheme.colorScheme.tertiary,
-                                        trackColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                        strokeCap = ProgressIndicatorDefaults.LinearStrokeCap,
-                                    )
-                                    Text("Progress: ${quest.currentDay}/${quest.totalDays} days", style = MaterialTheme.typography.bodySmall)
-                                    if (!quest.isCompleted && quest.daysLeft > 0) {
-                                        Text("${quest.daysLeft} days left", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
-                                    }
-                                }
-                            },
-                            leadingContent = {
-                                Icon(
-                                    if (quest.isCompleted) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                                    contentDescription = null,
-                                    tint = if (quest.isCompleted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        )
+            },
+            supportingContent = {
+                Column {
+                    LinearProgressIndicator(
+                        progress = { quest.completionPercent.coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        strokeCap = ProgressIndicatorDefaults.LinearStrokeCap,
+                    )
+                    Text("Progress: ${quest.currentDay}/${quest.totalDays} days", style = MaterialTheme.typography.bodySmall)
+                    if (!quest.isCompleted && quest.daysLeft > 0) {
+                        Text("${quest.daysLeft} days left", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
                     }
                 }
-            }
-
-            if (backupSummary.focusSessionCount > 0 || backupSummary.focusPresetCount > 0) {
-                Text(
-                    text = "${backupSummary.focusSessionCount} focus sessions · ${backupSummary.focusPresetCount} presets",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            leadingContent = {
+                Icon(
+                    if (quest.isCompleted) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        )
+    }
 
-            Button(
-                onClick = onApplyImport,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary
-                )
-            ) {
-                Icon(Icons.Rounded.Restore, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Restore Data", fontWeight = FontWeight.Medium)
-            }
-
-            OutlinedButton(
-                onClick = onCancelImport,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Icon(Icons.Rounded.Close, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Cancel", fontWeight = FontWeight.Medium)
-            }
-
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.15f)
-            ) {
-                Row(
-                    modifier = Modifier.padding(12.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        Icons.Rounded.Warning,
-                        modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.error,
-                        contentDescription = null
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        "This will replace ALL your current data",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            }
+    if (backupSummary.focusSessionCount > 0 || backupSummary.focusPresetCount > 0) {
+        item(key = "focus") {
+            Text(
+                text = "${backupSummary.focusSessionCount} focus sessions · ${backupSummary.focusPresetCount} presets",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
+    }
+
+    item(key = "format") {
+        Text(
+            text = "Backup format ${backupSummary.metadata.version}",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(vertical = 6.dp)
+        )
     }
 }
 
-@Composable
-private fun BackupMetadataHeader(backupSummary: BackupSummary) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+private fun <T> LazyListScope.backupSection(
+    title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    rows: List<T>,
+    count: Int,
+    expandedSections: List<String>,
+    onToggle: (String) -> Unit,
+    content: @Composable (T) -> Unit
+) {
+    if (rows.isEmpty()) return
+    val expanded = title in expandedSections
+    item(key = "section:$title", contentType = "backup-section") {
+        BackupSectionHeader(title, icon, count, expanded) { onToggle(title) }
+    }
+    if (expanded) {
+        items(count = rows.size, key = { "$title:$it" }, contentType = { title }) { index ->
             Surface(
+                modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.size(48.dp)
+                color = MaterialTheme.colorScheme.surfaceContainerLow
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        Icons.Rounded.Description,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Column {
-                Text(
-                    text = "Backup Details",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "Version ${backupSummary.metadata.version} • ${formatDate(backupSummary.metadata.exportDate)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                content(rows[index])
             }
         }
     }
 }
 
 @Composable
-private fun StatsItem(icon: androidx.compose.ui.graphics.vector.ImageVector, value: String, label: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            modifier = Modifier.size(48.dp)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
-            }
-        }
-        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun SectionCard(
+private fun BackupSectionHeader(
     title: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     count: Int,
-    content: @Composable ColumnScope.() -> Unit
+    expanded: Boolean,
+    onToggle: () -> Unit
 ) {
-    Card(
+    val colors = MaterialTheme.colorScheme
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ),
-        elevation = CardDefaults.cardElevation(0.dp)
+        shape = RoundedCornerShape(20.dp),
+        color = colors.surfaceContainer
     ) {
-        Column {
-            Row(
-                modifier = Modifier.padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer
+        ListItem(
+            modifier = Modifier.clickable(
+                onClickLabel = if (expanded) "Collapse $title" else "Expand $title",
+                onClick = onToggle
+            ),
+            headlineContent = { Text(title) },
+            leadingContent = { Icon(icon, contentDescription = null, tint = colors.onSurfaceVariant) },
+            trailingContent = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        "$count",
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    Text(count.toString(), style = MaterialTheme.typography.labelLarge)
+                    Icon(
+                        if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = null
                     )
                 }
-            }
-            HorizontalDivider()
-            content()
-        }
+            },
+            colors = ListItemDefaults.colors(containerColor = colors.surfaceContainer)
+        )
     }
 }
-
-
-
-@Composable
-private fun SheetDragHandle() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 12.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Surface(
-            modifier = Modifier.width(40.dp),
-            shape = RoundedCornerShape(4.dp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-        ) {
-            Spacer(modifier = Modifier.height(4.dp))
-        }
-    }
-}
-
-
 
 private fun formatDate(timestamp: Long): String {
     return if (timestamp > 0) {

@@ -15,13 +15,19 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NamedNavArgument
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.navArgument
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import com.rywent.pixelhabit.presentation.components.habit.HabitStarter
 import com.rywent.pixelhabit.presentation.screens.home.HomeScreen
 import com.rywent.pixelhabit.presentation.screens.focus.FocusScreen
 import com.rywent.pixelhabit.presentation.screens.habits.HabitsScreen
@@ -29,6 +35,9 @@ import androidx.compose.ui.unit.IntOffset
 import com.rywent.pixelhabit.presentation.screens.home.panels.weekStatistics.WeekStatisticsPanel
 import com.rywent.pixelhabit.presentation.screens.home.panels.weekStatistics.StatisticsPeriod
 import com.rywent.pixelhabit.presentation.screens.settings.SettingsScreen
+import com.rywent.pixelhabit.presentation.screens.settings.SettingsViewModel
+import com.rywent.pixelhabit.presentation.screens.settings.ThemeSettingsScreen
+import com.rywent.pixelhabit.presentation.screens.settings.WelcomeGuideScreen
 
 private const val BOTTOM_NAV_TRANSITION_DURATION = 350
 
@@ -151,10 +160,27 @@ private fun settingsPopExitTransition(): ExitTransition =
                 animationSpec = tween(SETTINGS_TRANSITION_DURATION, easing = EmphasizedEasing)
             )
 
+private fun NavGraphBuilder.detailPage(
+    route: String,
+    arguments: List<NamedNavArgument> = emptyList(),
+    content: @Composable (NavBackStackEntry) -> Unit
+) {
+    composable(
+        route = route,
+        arguments = arguments,
+        enterTransition = { settingsEnterTransition() },
+        exitTransition = { settingsExitTransition() },
+        popEnterTransition = { settingsPopEnterTransition() },
+        popExitTransition = { settingsPopExitTransition() }
+    ) { entry -> content(entry) }
+}
+
 @Composable
 fun AppNavigation(
     navController: NavHostController,
-    paddingValues: PaddingValues
+    paddingValues: PaddingValues,
+    starterHabit: MutableState<HabitStarter?>,
+    onCheckUpdates: () -> Unit
 ) {
     NavHost(
         navController = navController,
@@ -162,7 +188,11 @@ fun AppNavigation(
         modifier = Modifier.padding(paddingValues)
     ) {
         mainTab(Screen.Home.route) {
-            HomeScreen(navController, paddingValues)
+            HomeScreen(
+                navController = navController,
+                starterHabit = starterHabit.value,
+                onStarterDismiss = { starterHabit.value = null }
+            )
         }
 
         mainTab(Screen.Focus.route) {
@@ -173,14 +203,29 @@ fun AppNavigation(
             HabitsScreen(navController, paddingValues)
         }
 
-        composable(
-            route = Screen.Settings.route,
-            enterTransition = { settingsEnterTransition() },
-            exitTransition = { settingsExitTransition() },
-            popEnterTransition = { settingsPopEnterTransition() },
-            popExitTransition = { settingsPopExitTransition() }
-        ) {
-            SettingsScreen(navController, paddingValues)
+        detailPage(Screen.Settings.route) {
+            SettingsScreen(navController = navController, onCheckUpdates = onCheckUpdates)
+        }
+
+        detailPage(Screen.AppTheme.route) { entry ->
+            val owner = remember(entry) { navController.getBackStackEntry(Screen.Settings.route) }
+            ThemeSettingsScreen(
+                viewModel = hiltViewModel<SettingsViewModel>(owner),
+                onDismiss = { navController.navigateUp() }
+            )
+        }
+
+        detailPage(Screen.WelcomeGuide.route) { entry ->
+            val owner = remember(entry) { navController.getBackStackEntry(Screen.Settings.route) }
+            WelcomeGuideScreen(
+                paddingValues = paddingValues,
+                viewModel = hiltViewModel<SettingsViewModel>(owner),
+                onDismiss = { navController.navigateUp() },
+                onCreateHabit = { starter ->
+                    starterHabit.value = starter
+                    navController.popBackStack(Screen.Home.route, inclusive = false)
+                }
+            )
         }
 
         composable("journal") {
@@ -192,15 +237,11 @@ fun AppNavigation(
             }
         }
 
-        composable(
+        detailPage(
             route = Screen.WeekStatistics.routePattern,
             arguments = listOf(navArgument(Screen.WeekStatistics.PERIOD) {
                 defaultValue = StatisticsPeriod.THIS_WEEK.name
-            }),
-            enterTransition = { settingsEnterTransition() },
-            exitTransition = { settingsExitTransition() },
-            popEnterTransition = { settingsPopEnterTransition() },
-            popExitTransition = { settingsPopExitTransition() }
+            })
         ) { entry ->
             val requestedPeriod = entry.arguments?.getString(Screen.WeekStatistics.PERIOD)
             val period = StatisticsPeriod.entries.firstOrNull { it.name == requestedPeriod } ?: StatisticsPeriod.THIS_WEEK

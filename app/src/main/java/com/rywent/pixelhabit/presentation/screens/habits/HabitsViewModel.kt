@@ -245,11 +245,8 @@ class HabitsViewModel @Inject constructor(
         }
     }
 
-    fun updateLifestyle(updatedLifestyle: LifestyleData) {
-        viewModelScope.launch {
-            lifestyleRepository.updateLifestyle(updatedLifestyle.toEntity(userId))
-            onDismissEditLifestylePanel()
-        }
+    suspend fun updateLifestyle(updatedLifestyle: LifestyleData) {
+        lifestyleRepository.updateLifestyle(updatedLifestyle.toEntity(userId))
     }
 
     fun refreshQuestSchedules() {
@@ -315,6 +312,7 @@ class HabitsViewModel @Inject constructor(
     }
 
     fun onRunQuestAgain(quest: QuestData) {
+        if (_uiState.value.isFormOpen) return
         onQuestDetailDismiss()
         _uiState.update {
             it.copy(showCreateQuestPanel = true, questTemplate = quest, questSaveError = null)
@@ -329,15 +327,19 @@ class HabitsViewModel @Inject constructor(
     }
 
     fun onHabitCreateClick(lifestyleId: String? = null) {
-        _uiState.update { it.copy(showCreateHabitPanel = true, newHabitLifestyleId = lifestyleId) }
+        _uiState.update {
+            if (it.isFormOpen) it else it.copy(showCreateHabitPanel = true, newHabitLifestyleId = lifestyleId)
+        }
     }
 
     fun onLifestyleCreateClick() {
-        _uiState.update { it.copy(showCreateLifestylePanel = true) }
+        _uiState.update { if (it.isFormOpen) it else it.copy(showCreateLifestylePanel = true) }
     }
 
     fun onQuestCreateClick() {
-        _uiState.update { it.copy(showCreateQuestPanel = true, questTemplate = null, questSaveError = null) }
+        _uiState.update {
+            if (it.isFormOpen) it else it.copy(showCreateQuestPanel = true, questTemplate = null, questSaveError = null)
+        }
     }
 
     fun onDismissCreateHabitPanel() {
@@ -369,12 +371,6 @@ class HabitsViewModel @Inject constructor(
             habitRepository.insertHabit(habitEntity)
 
             notificationScheduler.scheduleHabitReminder(habitEntity)
-        }
-    }
-
-    fun createLifestyle(lifestyle: LifestyleData) {
-        viewModelScope.launch {
-            createHabitCategory(lifestyle)
         }
     }
 

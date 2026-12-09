@@ -1,18 +1,12 @@
 package com.rywent.pixelhabit
 
-import android.Manifest
-import android.app.AlarmManager
-import android.content.Context
+import android.content.ComponentName
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
-import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -28,8 +22,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -39,6 +34,7 @@ import com.rywent.pixelhabit.notifications.habit.HabitNotificationScheduler
 import com.rywent.pixelhabit.notifications.motivation.MotivationNotificationScheduler
 import com.rywent.pixelhabit.data.repository.UserRepository
 import com.rywent.pixelhabit.presentation.components.MainBottomNavigationBar
+import com.rywent.pixelhabit.presentation.components.habit.HabitStarter
 import com.rywent.pixelhabit.presentation.navigation.AppNavigation
 import com.rywent.pixelhabit.presentation.navigation.Screen
 import com.rywent.pixelhabit.presentation.navigation.isMainRoute
@@ -48,8 +44,9 @@ import com.rywent.pixelhabit.presentation.screens.home.panels.weekStatistics.Sta
 import com.rywent.pixelhabit.ui.theme.PixelHabitTheme
 import com.rywent.pixelhabit.ui.theme.AppearancePreferences
 import com.rywent.pixelhabit.widgets.HabitWidgetDestination
+import com.rywent.pixelhabit.updates.UpdateDialog
+import com.rywent.pixelhabit.updates.UpdateViewModel
 import dagger.hilt.android.AndroidEntryPoint
-import androidx.core.net.toUri
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
@@ -65,24 +62,9 @@ class MainActivity : ComponentActivity() {
     lateinit var appearance: AppearancePreferences
     @Inject
     lateinit var userRepository: UserRepository
+    private val updateViewModel: UpdateViewModel by viewModels()
     private val widgetDestination = MutableStateFlow<HabitWidgetDestination?>(null)
     private val showWelcome = MutableStateFlow<Boolean?>(null)
-
-    companion object {
-        private const val TAG = "MainActivity"
-        private const val NOTIFICATION_PERMISSION_CODE = 1001
-    }
-
-    private val requestNotificationPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        if (isGranted) {
-            Log.d(TAG, "POST_NOTIFICATIONS permission granted")
-            requestExactAlarmPermission()
-        } else {
-            Log.w(TAG, "POST_NOTIFICATIONS permission denied")
-        }
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -92,12 +74,14 @@ class MainActivity : ComponentActivity() {
         val onboarding = getSharedPreferences("onboarding", MODE_PRIVATE)
         lifecycleScope.launch {
             val user = userRepository.ensureDefaultUser()
-            showWelcome.value = !onboarding.getBoolean("complete", false) &&
-                (user.name.isBlank() || user.name == UserRepository.DEFAULT_USER_NAME)
+            showWelcome.value = user.name.isBlank() ||
+                (!onboarding.getBoolean("complete", false) && user.name == UserRepository.DEFAULT_USER_NAME)
         }
 
         setContent {
+            val starterHabit = rememberSaveable { mutableStateOf<HabitStarter?>(null) }
             val themeMode by appearance.themeMode.collectAsStateWithLifecycle()
+            val homeHeader by appearance.homeHeader.collectAsStateWithLifecycle()
             val darkTheme = themeMode.isDark(isSystemInDarkTheme())
             SideEffect {
                 WindowCompat.getInsetsController(window, window.decorView).apply {
@@ -113,19 +97,23 @@ class MainActivity : ComponentActivity() {
                         return@PixelHabitTheme
                     }
                     true -> {
-                        WelcomeScreen(themeMode, appearance::setThemeMode) { name ->
-                            lifecycleScope.launch {
-                                userRepository.updateUserName(UserRepository.DEFAULT_USER_ID, name)
-                                onboarding.edit().putBoolean("complete", true).apply()
-                                showWelcome.value = false
-                            }
+                        WelcomeScreen(
+                            themeMode = themeMode,
+                            onThemeSelected = appearance::setThemeMode,
+                            homeHeader = homeHeader,
+                            onHomeHeaderChange = appearance::setHomeHeader
+                        ) { name, starter ->
+                            userRepository.updateUserName(UserRepository.DEFAULT_USER_ID, name)
+                            onboarding.edit().putBoolean("complete", true).apply()
+                            starterHabit.value = starter
+                            showWelcome.value = false
                         }
                         return@PixelHabitTheme
                     }
                     false -> Unit
                 }
+                LaunchedEffect(Unit) { updateViewModel.onAppOpened() }
                 LaunchedEffect(Unit) {
-                    requestNotificationPermission()
                     habitNotificationScheduler.refreshHabitReminders()
                     motivationNotificationScheduler.refreshNotifications()
                 }
@@ -170,7 +158,9 @@ class MainActivity : ComponentActivity() {
                 ) { innerPadding ->
                     AppNavigation(
                         navController = navController,
-                        paddingValues = innerPadding
+                        paddingValues = innerPadding,
+                        starterHabit = starterHabit,
+                        onCheckUpdates = updateViewModel::checkNow
                     )
                     LaunchedEffect(navController) {
                         widgetDestination.filterNotNull().collect { destination ->
@@ -188,6 +178,14 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                val updateState by updateViewModel.state.collectAsStateWithLifecycle()
+                updateState?.let { state ->
+                    UpdateDialog(state, updateViewModel) {
+                        updateViewModel.dismiss()
+                        startActivity(Intent.makeRestartActivityTask(ComponentName(this, MainActivity::class.java)))
+                    }
+                }
+
             }
         }
     }
@@ -202,40 +200,5 @@ class MainActivity : ComponentActivity() {
         val destination = HabitWidgetDestination.fromAction(intent.action) ?: return
         widgetDestination.value = destination
         intent.action = null
-    }
-
-    private fun requestNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(
-                    this,
-                    Manifest.permission.POST_NOTIFICATIONS
-                ) != PackageManager.PERMISSION_GRANTED
-            ) {
-                requestNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                return
-            }
-        }
-    }
-
-    private fun requestExactAlarmPermission() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            Log.d(TAG, "Exact alarms not needed on this Android version")
-            return
-        }
-
-        val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-
-        if (!alarmManager.canScheduleExactAlarms()) {
-            try {
-                val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
-                    data = "package:$packageName".toUri()
-                }
-                startActivity(intent)
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to open exact alarm settings", e)
-            }
-        } else {
-            Log.d(TAG, "Exact alarms permission already granted")
-        }
     }
 }

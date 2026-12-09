@@ -1,6 +1,5 @@
 package com.rywent.pixelhabit.presentation.components.panels
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,15 +17,12 @@ import androidx.compose.material.icons.filled.NightlightRound
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.WbTwilight
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -45,6 +41,7 @@ import com.rywent.pixelhabit.data.utils.NO_HABIT_SCHEDULE
 import com.rywent.pixelhabit.presentation.components.customElements.ErrorPanel
 import com.rywent.pixelhabit.presentation.components.customElements.PixelSliderProgress
 import com.rywent.pixelhabit.presentation.components.habit.HabitData
+import com.rywent.pixelhabit.presentation.components.habit.HabitStarter
 import com.rywent.pixelhabit.presentation.screens.habits.components.LifestyleData
 import com.rywent.pixelhabit.presentation.screens.habits.creationPanels.habits.ColorPickerScreen
 import com.rywent.pixelhabit.presentation.screens.habits.creationPanels.habits.FullIconPicker
@@ -65,30 +62,30 @@ fun HabitFormPanel(
     onDismiss: () -> Unit,
     lifestyles: List<LifestyleData>,
     onCreateLifestyle: suspend (LifestyleData) -> Unit,
-    onSave: (HabitData) -> Unit,
+    onSave: suspend (HabitData) -> Unit,
     editingHabit: HabitData? = null,
-    initialLifestyleId: String? = null
+    initialLifestyleId: String? = null,
+    starter: HabitStarter? = null
 ) {
     val isEditing = editingHabit != null
-    val defaultCategory = lifestyles.firstOrNull { it.id == (editingHabit?.lifestyleId ?: initialLifestyleId) }
-        ?: lifestyles.firstOrNull()
-        ?: LifestyleData(
-            id = "", name = "Other", description = "", icon = Icons.Default.Favorite,
-            iconColor = Color(0xFF4CAF50), category = "", createdDate = "", isActive = true
-        )
-
-
-    var habitName by remember(editingHabit) { mutableStateOf(editingHabit?.name ?: "") }
-    var habitDescription by remember(editingHabit) { mutableStateOf(editingHabit?.description ?: "") }
-    var selectedIcon by remember(editingHabit) { mutableStateOf(editingHabit?.icon ?: Icons.Default.Favorite) }
-    var selectedColor by remember(editingHabit) { mutableStateOf(editingHabit?.habitColor ?: Color(0xFF4CAF50)) }
-    var selectedCategory by remember(editingHabit?.id, initialLifestyleId) {
-        mutableStateOf(
-            lifestyles.firstOrNull { it.id == editingHabit?.lifestyleId }
-                ?: lifestyles.firstOrNull { it.name == editingHabit?.lifestyleName }
-                ?: defaultCategory
-        )
+    val initialCategory = remember(editingHabit?.id, initialLifestyleId) {
+        lifestyles.firstOrNull { it.id == (editingHabit?.lifestyleId ?: initialLifestyleId) }
+            ?: lifestyles.firstOrNull { it.name == editingHabit?.lifestyleName }
+            ?: lifestyles.firstOrNull()
+            ?: LifestyleData(
+                id = "", name = "Other", description = "", icon = Icons.Default.Favorite,
+                iconColor = Color(0xFF4CAF50), category = "", createdDate = "", isActive = true
+            )
     }
+
+
+    val initialName = editingHabit?.name ?: starter?.habitName.orEmpty()
+    val initialIcon = editingHabit?.icon ?: starter?.icon ?: Icons.Default.Favorite
+    var habitName by remember(initialName) { mutableStateOf(initialName) }
+    var habitDescription by remember(editingHabit) { mutableStateOf(editingHabit?.description ?: "") }
+    var selectedIcon by remember(initialIcon) { mutableStateOf(initialIcon) }
+    var selectedColor by remember(editingHabit) { mutableStateOf(editingHabit?.habitColor ?: Color(0xFF4CAF50)) }
+    var selectedCategory by remember(initialCategory) { mutableStateOf(initialCategory) }
 
     val initialTarget = HabitTarget.parse(editingHabit?.frequency.orEmpty())
     val initialFrequency = when {
@@ -104,11 +101,9 @@ fun HabitFormPanel(
     }
 
     var selectedFrequency by remember(editingHabit) { mutableStateOf(initialFrequency) }
-    var selectedCustomDays by remember(editingHabit) {
-        mutableStateOf(
-            editingHabit?.customDays?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
-        )
-    }
+    val initialCustomDays = editingHabit?.customDays?.split(",")
+        ?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+    var selectedCustomDays by remember(editingHabit) { mutableStateOf(initialCustomDays) }
 
     var targetCount by remember(editingHabit) { mutableStateOf(initialTarget?.count ?: 3) }
     val habitId = remember(editingHabit?.id) { editingHabit?.id ?: UUID.randomUUID().toString() }
@@ -119,10 +114,6 @@ fun HabitFormPanel(
     var showIconPicker by remember { mutableStateOf(false) }
     var showColorPicker by remember { mutableStateOf(false) }
     var showNewCategory by remember { mutableStateOf(false) }
-    var categoryDraft by remember { mutableStateOf("") }
-    var categoryError by remember { mutableStateOf<String?>(null) }
-    var savingCategory by remember { mutableStateOf(false) }
-
     val pagerState = rememberPagerState(pageCount = { 6 })
     val coroutineScope = rememberCoroutineScope()
     val currentStage = pagerState.currentPage
@@ -132,15 +123,20 @@ fun HabitFormPanel(
     var isNameErrorShowing by remember { mutableStateOf(false) }
     var isFrequencyErrorShowing by remember { mutableStateOf(false) }
 
-    BackHandler(onBack = onDismiss)
+    var saving by remember { mutableStateOf(false) }
+    var saveError by remember { mutableStateOf(false) }
+    val hasChanges = habitName != initialName ||
+        habitDescription != editingHabit?.description.orEmpty() ||
+        selectedIcon != initialIcon ||
+        selectedColor != (editingHabit?.habitColor ?: Color(0xFF4CAF50)) ||
+        selectedCategory.id != initialCategory.id ||
+        selectedFrequency != initialFrequency ||
+        selectedCustomDays != initialCustomDays ||
+        targetCount != (initialTarget?.count ?: 3) ||
+        selectedTimeOfDay != initialTimeOfDay ||
+        selectedSpecificTime != editingHabit?.specificTime
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        sheetGesturesEnabled = false,
-        dragHandle = null
-    ) {
+    DraftFormSheet(onDismiss = onDismiss, hasChanges = hasChanges, isSaving = saving) { requestClose ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -155,7 +151,7 @@ fun HabitFormPanel(
                     fontSize = 32.sp,
                     fontWeight = FontWeight.Medium
                 )
-                IconButton(onClick = onDismiss) {
+                IconButton(onClick = requestClose, enabled = !saving) {
                     Icon(Icons.Default.Close, contentDescription = "Close")
                 }
             }
@@ -180,6 +176,14 @@ fun HabitFormPanel(
                         frequencyError = null
                         isFrequencyErrorShowing = false
                     }
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+
+            if (saveError) {
+                ErrorPanel(
+                    message = "Couldn’t save the habit. Try again.",
+                    onDismissed = { saveError = false }
                 )
                 Spacer(modifier = Modifier.height(8.dp))
             }
@@ -221,11 +225,7 @@ fun HabitFormPanel(
                         lifestyles = lifestyles,
                         selectedCategoryId = selectedCategory.id,
                         onCategorySelected = { selectedCategory = it },
-                        onCreateCategory = {
-                            categoryDraft = ""
-                            categoryError = null
-                            showNewCategory = true
-                        }
+                        onCreateCategory = { showNewCategory = true }
                     )
 
                     3 -> StepFrequency(
@@ -302,9 +302,22 @@ fun HabitFormPanel(
                             bestStreak = editingHabit?.bestStreak ?: 0,
                             createdAt = editingHabit?.createdAt ?: System.currentTimeMillis()
                         )
-                        StepPreviewAndCreate(habit = habit, isEditing = isEditing) {
-                            onSave(habit)
-                            onDismiss()
+                        StepPreviewAndCreate(habit = habit, isEditing = isEditing, isSaving = saving) {
+                            if (saving) return@StepPreviewAndCreate
+                            saving = true
+                            saveError = false
+                            coroutineScope.launch {
+                                try {
+                                    onSave(habit)
+                                    onDismiss()
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Exception) {
+                                    saveError = true
+                                } finally {
+                                    saving = false
+                                }
+                            }
                         }
                     }
                 }
@@ -350,6 +363,7 @@ fun HabitFormPanel(
                     }
                 },
                 onBack = {
+                    if (saving) return@StepNavigationBar
                     coroutineScope.launch {
                         pagerState.animateScrollToPage(currentStage - 1)
                     }
@@ -359,60 +373,12 @@ fun HabitFormPanel(
     }
 
     if (showNewCategory) {
-        AlertDialog(
-            onDismissRequest = { if (!savingCategory) showNewCategory = false },
-            title = { Text("New category") },
-            text = {
-                OutlinedTextField(
-                    value = categoryDraft,
-                    onValueChange = {
-                        categoryDraft = it.take(48)
-                        categoryError = null
-                    },
-                    label = { Text("Category name") },
-                    singleLine = true,
-                    enabled = !savingCategory,
-                    isError = categoryError != null,
-                    supportingText = categoryError?.let { error -> { Text(error) } }
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = categoryDraft.isNotBlank() && !savingCategory,
-                    onClick = {
-                        val name = categoryDraft.trim()
-                        if (lifestyles.any { it.name.equals(name, ignoreCase = true) }) {
-                            categoryError = "This category already exists"
-                        } else {
-                            val category = LifestyleData(
-                                id = UUID.randomUUID().toString(),
-                                name = name,
-                                icon = selectedIcon,
-                                iconColor = selectedColor
-                            )
-                            savingCategory = true
-                            coroutineScope.launch {
-                                try {
-                                    onCreateLifestyle(category)
-                                    selectedCategory = category
-                                    showNewCategory = false
-                                } catch (error: CancellationException) {
-                                    throw error
-                                } catch (_: Exception) {
-                                    categoryError = "Couldn't create the category. Try again."
-                                } finally {
-                                    savingCategory = false
-                                }
-                            }
-                        }
-                    }
-                ) { Text("Create") }
-            },
-            dismissButton = {
-                TextButton(
-                    enabled = !savingCategory,
-                    onClick = { showNewCategory = false }
-                ) { Text("Cancel") }
+        CreateLifestylePanel(
+            onDismiss = { showNewCategory = false },
+            existingLifestyles = lifestyles,
+            onLifestyleCreated = { category ->
+                onCreateLifestyle(category)
+                selectedCategory = category
             }
         )
     }
@@ -457,15 +423,17 @@ fun HabitFormPanel(
 fun CreateHabitPanel(
     onDismiss: () -> Unit,
     lifestyles: List<LifestyleData>,
-    onHabitCreated: (HabitData) -> Unit,
+    onHabitCreated: suspend (HabitData) -> Unit,
     onCreateLifestyle: suspend (LifestyleData) -> Unit,
-    initialLifestyleId: String? = null
+    initialLifestyleId: String? = null,
+    starter: HabitStarter? = null
 ) {
     HabitFormPanel(
         onDismiss = onDismiss,
         lifestyles = lifestyles,
         onSave = onHabitCreated,
         onCreateLifestyle = onCreateLifestyle,
-        initialLifestyleId = initialLifestyleId
+        initialLifestyleId = initialLifestyleId,
+        starter = starter
     )
 }

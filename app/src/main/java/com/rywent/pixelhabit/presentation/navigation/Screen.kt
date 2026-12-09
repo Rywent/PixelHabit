@@ -8,6 +8,8 @@ sealed class Screen(val route: String){
     object Habits : Screen("habits")
 
     object Settings : Screen("settings")
+    object AppTheme : Screen("settings/theme")
+    object WelcomeGuide : Screen("settings/welcome")
     object WeekStatistics : Screen("week_statistics") {
         const val PERIOD = "period"
         val routePattern = "$route?$PERIOD={$PERIOD}"

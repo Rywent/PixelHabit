@@ -23,13 +23,18 @@ data class HomeUiState(
 
     val streakPanelValue: Int = 0,
 
+    val hasHabits: Boolean = false,
     val todayHabits: List<TodayHabitData> = emptyList(),
+    val starterHabit: HomeStarterHabit? = null,
     val todayHabitsDate: LocalDate? = null,
     val isTodayHabitsExpanded: Boolean = false,
 
     val showPostponeSheet: Boolean = false,
     val selectedHabitId: String? = null,
 
+
     val weekStat: List<DayStat> = emptyList(),
     val lifestyles: List<LifestyleData> = emptyList(),
 )
+
+data class HomeStarterHabit(val id: String, val name: String, val scheduledToday: Boolean)

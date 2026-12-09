@@ -17,11 +17,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.rywent.pixelhabit.data.utils.HabitTarget
+import com.rywent.pixelhabit.data.utils.HabitTargetPeriod
 import com.rywent.pixelhabit.presentation.components.habit.HabitData
 import com.rywent.pixelhabit.presentation.screens.habits.components.LifestyleData
+import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -164,6 +168,7 @@ fun LifestyleInfoPanel(
                     }
                 }
             } else {
+                LifestyleOverview(habits, lifestyle.iconColor)
                 Text("Habits", style = MaterialTheme.typography.titleMedium)
                 if (habits.isEmpty()) {
                     Surface(
@@ -237,6 +242,72 @@ fun LifestyleInfoPanel(
                 }) { Text("Delete", color = scheme.error) }
             },
             dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") } }
+        )
+    }
+}
+
+@Composable
+private fun LifestyleOverview(habits: List<HabitData>, accent: Color) {
+    val colors = MaterialTheme.colorScheme
+    val today = LocalDate.now()
+    val monthlyTargets = habits.mapNotNull { habit ->
+        val target = HabitTarget.parse(habit.frequency) ?: return@mapNotNull null
+        if (target.period != HabitTargetPeriod.Month) return@mapNotNull null
+        val goal = target.goalFor(today)
+        minOf(habit.monthlyDone, goal) to goal
+    }
+    val monthlyGoal = monthlyTargets.sumOf { it.second }
+    val monthlyDone = monthlyTargets.sumOf { it.first }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = colors.surfaceContainerHigh
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text("Overview", style = MaterialTheme.typography.titleMedium)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                LifestyleMetric(habits.size, "Habits", Modifier.weight(1f))
+                LifestyleMetric(habits.count { it.isCompletedToday }, "Done today", Modifier.weight(1f))
+                LifestyleMetric(habits.sumOf { it.weeklyDone }, "Weekly check-ins", Modifier.weight(1f))
+            }
+            if (habits.isNotEmpty()) {
+                HorizontalDivider(color = colors.outlineVariant)
+                Text(
+                    text = "${habits.sumOf { it.monthlyDone }} check-ins this month",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                if (monthlyGoal > 0) {
+                    Text(
+                        text = "Monthly goals · $monthlyDone of $monthlyGoal",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.onSurfaceVariant
+                    )
+                    LinearProgressIndicator(
+                        progress = { monthlyDone.toFloat() / monthlyGoal },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = accent
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LifestyleMetric(value: Int, label: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(value.toString(), style = MaterialTheme.typography.headlineMedium)
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }

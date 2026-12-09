@@ -1,18 +1,12 @@
 package com.rywent.pixelhabit.presentation.components.panels
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -46,6 +40,7 @@ import com.rywent.pixelhabit.presentation.screens.habits.creationPanels.lifestyl
 import com.rywent.pixelhabit.presentation.screens.habits.creationPanels.lifestyles.StepNameAndIcon
 import com.rywent.pixelhabit.presentation.screens.habits.creationPanels.lifestyles.StepNavigationBar
 import com.rywent.pixelhabit.presentation.screens.habits.creationPanels.lifestyles.StepPreview
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -56,15 +51,16 @@ import java.util.UUID
 @Composable
 fun LifestyleFormPanel(
     onDismiss: () -> Unit,
-    onSave: (LifestyleData) -> Unit,
+    onSave: suspend (LifestyleData) -> Unit,
     editingLifestyle: LifestyleData? = null,
     existingLifestyles: List<LifestyleData> = emptyList()
 ) {
     val isEditing = editingLifestyle != null
+    val defaultColor = Color(0xFF4CAF50)
 
     var lifestyleName by remember(editingLifestyle) { mutableStateOf(editingLifestyle?.name ?: "") }
     var selectedIcon by remember(editingLifestyle) { mutableStateOf(editingLifestyle?.icon ?: Icons.Default.Favorite) }
-    var selectedColor by remember(editingLifestyle) { mutableStateOf(editingLifestyle?.iconColor ?: Color(0xFF4CAF50)) }
+    var selectedColor by remember(editingLifestyle) { mutableStateOf(editingLifestyle?.iconColor ?: defaultColor) }
     var lifestyleCategory by remember(editingLifestyle) { mutableStateOf(editingLifestyle?.category ?: "") }
     var lifestyleDescription by remember(editingLifestyle) { mutableStateOf(editingLifestyle?.description ?: "") }
 
@@ -78,6 +74,7 @@ fun LifestyleFormPanel(
 
     var nameError by remember { mutableStateOf<String?>(null) }
     var isNameErrorShowing by remember { mutableStateOf(false) }
+    var isSaving by remember { mutableStateOf(false) }
 
     fun isNameUnique(name: String): Boolean {
         if (name.isBlank()) return false
@@ -88,19 +85,21 @@ fun LifestyleFormPanel(
         }
     }
 
-    BackHandler(onBack = onDismiss)
+    val hasChanges = lifestyleName != editingLifestyle?.name.orEmpty() ||
+        lifestyleDescription != editingLifestyle?.description.orEmpty() ||
+        lifestyleCategory != editingLifestyle?.category.orEmpty() ||
+        selectedIcon != (editingLifestyle?.icon ?: Icons.Default.Favorite) ||
+        selectedColor != (editingLifestyle?.iconColor ?: defaultColor)
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        contentWindowInsets = { WindowInsets.ime.only(WindowInsetsSides.Bottom) }
-    ) {
+    DraftFormSheet(
+        onDismiss = onDismiss,
+        hasChanges = hasChanges,
+        isSaving = isSaving
+    ) { requestClose ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 20.dp)
-                .imePadding()
+                .padding(start = 20.dp, end = 20.dp, top = 12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -111,7 +110,7 @@ fun LifestyleFormPanel(
                     fontSize = 32.sp,
                     fontWeight = FontWeight.Medium
                 )
-                IconButton(onClick = onDismiss) {
+                IconButton(onClick = requestClose, enabled = !isSaving) {
                     Icon(Icons.Default.Close, contentDescription = "Close")
                 }
             }
@@ -178,7 +177,8 @@ fun LifestyleFormPanel(
                             category = lifestyleCategory,
                             description = lifestyleDescription,
                             onSave = {
-                                if (!isNameUnique(lifestyleName)) {
+                                if (isSaving) return@StepPreview
+                                if (!isNameUnique(lifestyleName.trim())) {
                                     nameError = "Lifestyle with name '$lifestyleName' already exists"
                                     isNameErrorShowing = true
                                     return@StepPreview
@@ -186,7 +186,7 @@ fun LifestyleFormPanel(
 
                                 val lifestyle = LifestyleData(
                                     id = editingLifestyle?.id ?: UUID.randomUUID().toString(),
-                                    name = lifestyleName.ifBlank { "Lifestyle name" },
+                                    name = lifestyleName.trim(),
                                     description = lifestyleDescription,
                                     icon = selectedIcon,
                                     iconColor = selectedColor,
@@ -195,8 +195,19 @@ fun LifestyleFormPanel(
                                         ?: SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date()),
                                     isActive = editingLifestyle?.isActive ?: true
                                 )
-                                onSave(lifestyle)
-                                onDismiss()
+                                isSaving = true
+                                coroutineScope.launch {
+                                    try {
+                                        onSave(lifestyle)
+                                        onDismiss()
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (_: Exception) {
+                                        nameError = "Couldn’t save the Lifestyle. Try again."
+                                    } finally {
+                                        isSaving = false
+                                    }
+                                }
                             },
                             isEditing = isEditing
                         )
@@ -242,6 +253,7 @@ fun LifestyleFormPanel(
                     }
                 },
                 onBack = {
+                    if (isSaving) return@StepNavigationBar
                     coroutineScope.launch {
                         pagerState.animateScrollToPage(currentStage - 1)
                     }
@@ -290,7 +302,7 @@ fun LifestyleFormPanel(
 @Composable
 fun CreateLifestylePanel(
     onDismiss: () -> Unit,
-    onLifestyleCreated: (LifestyleData) -> Unit,
+    onLifestyleCreated: suspend (LifestyleData) -> Unit,
     existingLifestyles: List<LifestyleData> = emptyList()
 ) {
     LifestyleFormPanel(

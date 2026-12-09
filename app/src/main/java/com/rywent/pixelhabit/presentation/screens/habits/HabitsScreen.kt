@@ -184,9 +184,7 @@ fun HabitsScreen(
         if(uiState.showCreateLifestylePanel){
             CreateLifestylePanel(
                 onDismiss = { viewModel.onDismissCreateLifestylePanel() },
-                onLifestyleCreated = { lifestyle ->
-                    viewModel.createLifestyle(lifestyle)
-                },
+                onLifestyleCreated = viewModel::createHabitCategory,
                 existingLifestyles = uiState.lifestyles
             )
         }
@@ -270,9 +268,7 @@ fun HabitsScreen(
         if (uiState.showEditLifestylePanel && uiState.editingLifestyle != null) {
             LifestyleFormPanel(
                 onDismiss = { viewModel.onDismissEditLifestylePanel() },
-                onSave = { updatedLifestyle ->
-                    viewModel.updateLifestyle(updatedLifestyle)
-                },
+                onSave = viewModel::updateLifestyle,
                 editingLifestyle = uiState.editingLifestyle,
                 existingLifestyles = uiState.lifestyles
             )
@@ -287,7 +283,7 @@ fun HabitsScreen(
                 onDismiss = { viewModel.onFilterDismiss() }
             )
         }
-        if (uiState.selectedTabIndex != 2 || uiState.quests.isNotEmpty()) {
+        if (!uiState.isFormOpen && (uiState.selectedTabIndex != 2 || uiState.quests.isNotEmpty())) {
             AddItemButton(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)

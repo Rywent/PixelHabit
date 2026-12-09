@@ -12,6 +12,8 @@ import com.rywent.pixelhabit.presentation.screens.settings.components.ExportStat
 import com.rywent.pixelhabit.presentation.screens.settings.components.ImportState
 import com.rywent.pixelhabit.ui.theme.AppearancePreferences
 import com.rywent.pixelhabit.ui.theme.ThemeMode
+import com.rywent.pixelhabit.ui.theme.HomeHeaderOptions
+import com.rywent.pixelhabit.presentation.screens.home.normalizeDisplayName
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -33,18 +35,27 @@ class SettingsViewModel @Inject constructor(
     private val appearance: AppearancePreferences
 ) : ViewModel() {
 
-    private val userId = "default_user"
+    private val userId = UserRepository.DEFAULT_USER_ID
     private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
     val themeMode = appearance.themeMode
+    val homeHeader = appearance.homeHeader
 
     fun setThemeMode(mode: ThemeMode) = appearance.setThemeMode(mode)
+
+    fun setHomeHeader(options: HomeHeaderOptions) = appearance.setHomeHeader(options)
 
     private var pendingBackup: BackupManager.BackupSnapshot? = null
 
 
     fun setDisplayName(name: String) {
-        viewModelScope.launch { userRepository.updateUserName(userId, name) }
+        viewModelScope.launch { saveDisplayName(name) }
+    }
+
+    suspend fun saveDisplayName(name: String) {
+        val displayName = normalizeDisplayName(name)
+        require(displayName.isNotEmpty())
+        userRepository.updateUserName(userId, displayName)
     }
 
     init {

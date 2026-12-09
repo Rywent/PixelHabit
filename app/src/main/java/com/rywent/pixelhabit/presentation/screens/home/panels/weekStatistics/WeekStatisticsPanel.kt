@@ -201,7 +201,7 @@ private fun StatisticsPeriodContent(period: PeriodStatistics, range: StatisticsP
 @Composable
 private fun DailyBars(period: PeriodStatistics, title: String = "Completions by day") {
     WeekStatistics(
-        data = period.days.map { DayStat(it.date.format(weekdayFormat), it.completions ?: -1) },
+        data = period.days.map { DayStat(it.date, it.completions) },
         header = title
     )
 }
@@ -376,7 +376,6 @@ private fun StatisticsMessage(message: String) {
 
 private val dateFormat = DateTimeFormatter.ofPattern("d MMM uuuu", Locale.ENGLISH)
 private val shortDateFormat = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
-private val weekdayFormat = DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)
 private val fullWeekdayFormat = DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH)
 
 private fun formatFocusTime(seconds: Long): String {

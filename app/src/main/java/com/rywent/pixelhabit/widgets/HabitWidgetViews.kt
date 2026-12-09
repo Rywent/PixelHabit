@@ -21,8 +21,11 @@ import com.rywent.pixelhabit.R
 import com.rywent.pixelhabit.ui.theme.StreakArtwork
 import com.rywent.pixelhabit.ui.theme.SurfaceElevation
 import com.rywent.pixelhabit.ui.theme.pixelShadowColor
+import com.rywent.pixelhabit.ui.theme.weekBarColors
+import com.rywent.pixelhabit.ui.theme.weekBarFraction
 import java.time.format.DateTimeFormatter
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 internal enum class HabitWidget(
     val provider: Class<out HabitWidgetProvider>,
@@ -71,7 +74,8 @@ internal fun habitWidgetViews(
         return@apply
     }
 
-    setInt(R.id.widget_surface_tint, "setColorFilter", colors.surfaceContainerHigh.toArgb())
+    val surface = if (widget == HabitWidget.Week) colors.surfaceContainer else colors.surfaceContainerHigh
+    setInt(R.id.widget_surface_tint, "setColorFilter", surface.toArgb())
     setInt(R.id.widget_icon, "setColorFilter", colors.primary.toArgb())
     setTextColor(R.id.widget_title, colors.onSurface.toArgb())
     setTextColor(R.id.widget_value, colors.primary.toArgb())
@@ -87,7 +91,7 @@ internal fun habitWidgetViews(
     if (widget == HabitWidget.Week) {
         setTextViewText(R.id.widget_value, data.weeklyCompletions.toString())
         setTextViewText(R.id.widget_value_label, context.getString(R.string.widget_completed_this_week))
-        showWeek(context, data, colors)
+        showWeek(context, data, colors, bounds)
     } else {
         setTextViewText(R.id.widget_value, data.activeDays.toString())
         setTextViewText(
@@ -104,30 +108,30 @@ internal fun habitWidgetViews(
     }
 }
 
-private fun RemoteViews.showWeek(context: Context, data: HabitWidgetData, colors: ColorScheme) {
-    val max = (data.week.mapNotNull { it.count }.maxOrNull() ?: 0).coerceAtLeast(1)
+private fun RemoteViews.showWeek(context: Context, data: HabitWidgetData, colors: ColorScheme, bounds: WidgetBounds) {
+    val peak = data.week.maxOfOrNull { it.count ?: 0 } ?: 0
+    val showCounts = bounds.heightDp >= 126
     val abbreviated = DateTimeFormatter.ofPattern("EEE")
     val fullName = DateTimeFormatter.ofPattern("EEEE")
-    val previousColor = lerp(colors.primaryContainer, colors.primary, 0.6f).toArgb()
     for (day in data.week) {
         val today = day.date == data.today
         val count = day.count
+        val palette = colors.weekBarColors(today, count == null)
         addView(R.id.widget_plot, RemoteViews(context.packageName, R.layout.widget_week_day).apply {
+            setViewVisibility(R.id.widget_day_count, if (showCounts) View.VISIBLE else View.GONE)
+            setTextViewText(R.id.widget_day_count, count?.toString() ?: "–")
+            setTextColor(R.id.widget_day_count, palette.label.toArgb())
             setTextViewText(R.id.widget_day_label, day.date.format(abbreviated))
-            val labelColor = when {
-                today -> colors.primary
-                count == null -> colors.onSurfaceVariant.copy(alpha = 0.58f)
-                else -> colors.onSurfaceVariant
-            }
-            setTextColor(R.id.widget_day_label, labelColor.toArgb())
-            setInt(R.id.widget_day_track, "setColorFilter", colors.surfaceVariant.toArgb())
-            setInt(R.id.widget_day_bar, "setColorFilter", if (today) colors.primary.toArgb() else previousColor)
-            val level = if (count == null || count == 0) 0 else (10_000.0 * count / max).toInt().coerceAtLeast(500)
-            setInt(R.id.widget_day_bar, "setImageLevel", level)
+            setTextColor(R.id.widget_day_label, palette.label.toArgb())
+            setInt(R.id.widget_day_track, "setColorFilter", palette.track.toArgb())
+            setInt(R.id.widget_day_bar, "setColorFilter", palette.fill.toArgb())
+            setInt(R.id.widget_day_bar, "setImageLevel", (10_000 * weekBarFraction(count, peak)).roundToInt())
             val name = day.date.format(fullName)
             setContentDescription(
                 R.id.widget_day_label,
-                if (count == null) name else context.getString(R.string.widget_week_day_summary, name, count)
+                if (count == null) {
+                    context.getString(R.string.widget_week_day_upcoming, name)
+                } else context.getString(R.string.widget_week_day_summary, name, count)
             )
         })
     }

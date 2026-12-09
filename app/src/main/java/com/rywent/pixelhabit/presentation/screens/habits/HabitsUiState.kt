@@ -64,4 +64,8 @@ data class HabitsUIState(
 
     val isLoading: Boolean = false,
     val error: String? = null
-)
+) {
+    val isFormOpen: Boolean
+        get() = showCreateHabitPanel || showCreateLifestylePanel || showCreateQuestPanel ||
+            showEditHabitPanel || showEditLifestylePanel || editingQuest != null
+}

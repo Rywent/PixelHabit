@@ -1,5 +1,6 @@
 package com.rywent.pixelhabit.presentation.screens.home
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rywent.pixelhabit.data.local.entity.HabitCompletionEntity
@@ -16,6 +17,7 @@ import com.rywent.pixelhabit.presentation.screens.habits.components.LifestyleDat
 import com.rywent.pixelhabit.presentation.screens.home.components.DayStat
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,8 +26,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import com.rywent.pixelhabit.ui.theme.AppearancePreferences
 import javax.inject.Inject
 
 @HiltViewModel
@@ -33,13 +34,15 @@ class HomeViewModel @Inject constructor(
     private val userRepository: UserRepository,
     private val habitRepository: HabitRepository,
     private val lifestyleRepository: LifestyleRepository,
-    private val notificationScheduler: HabitNotificationScheduler
+    private val notificationScheduler: HabitNotificationScheduler,
+    appearance: AppearancePreferences
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+    val homeHeader = appearance.homeHeader
 
-    private val userId = "default_user"
+    private val userId = UserRepository.DEFAULT_USER_ID
     private var previousStreak: Int? = null
     private var streakPanelJob: Job? = null
     private var todayHabitsJob: Job? = null
@@ -102,7 +105,12 @@ class HomeViewModel @Inject constructor(
         todayHabitsJob?.cancel()
         onDismissPostponeSheet()
         todayHabitsJob = viewModelScope.launch {
-            _uiState.update { it.copy(currentDate = getCurrentDate(today)) }
+            _uiState.update {
+                it.copy(
+                    currentDate = homeDateLabel(today),
+                    starterHabit = null
+                )
+            }
             userRepository.ensureDefaultUser()
             habitRepository.resetWeeklyProgressIfNeeded(userId)
             habitRepository.refreshStreaks(userId)?.let { lostStreak ->
@@ -167,16 +175,31 @@ class HomeViewModel @Inject constructor(
                 .filter { isScheduledDay(it.habit, today) }
                 .map { it.toTodayHabitData() }
 
-            _uiState.update { it.copy(todayHabits = todayHabits, todayHabitsDate = today) }
+            _uiState.update { state ->
+                state.copy(
+                    isLoading = false,
+                    hasHabits = habits.isNotEmpty(),
+                    todayHabits = todayHabits,
+                    todayHabitsDate = today,
+                    starterHabit = state.starterHabit?.takeIf { starter ->
+                        habits.any { it.habit.id == starter.id }
+                    }
+                )
+            }
         }
     }
 
 
     fun onHabitCheckboxClicked(id: String, isCompleted: Boolean, date: LocalDate?) {
-        date ?: return
-        refreshToday()
+        if (date != LocalDate.now()) {
+            refreshToday()
+            return
+        }
         viewModelScope.launch {
             habitRepository.toggleCompletion(id, date.toString(), isCompleted)
+            if (isCompleted && _uiState.value.starterHabit?.id == id) {
+                _uiState.update { it.copy(starterHabit = null) }
+            }
         }
     }
 
@@ -184,16 +207,24 @@ class HomeViewModel @Inject constructor(
         lifestyleRepository.insertLifestyle(category.toEntity(userId))
     }
 
-    fun createHabit(habit: HabitData) {
+    suspend fun createHabit(habit: HabitData, fromWelcome: Boolean) {
+        val entity = habit.toEntity(userId)
+        val showFirstHabit = fromWelcome || !_uiState.value.hasHabits
+        habitRepository.insertHabit(entity)
+        if (showFirstHabit) {
+            val starter = HomeStarterHabit(entity.id, entity.name, isScheduledDay(entity, LocalDate.now()))
+            _uiState.update { it.copy(starterHabit = starter) }
+        }
         viewModelScope.launch {
-            val habitEntity = habit.toEntity(userId)
-            habitRepository.insertHabit(habitEntity)
-
-            notificationScheduler.scheduleHabitReminder(habitEntity)
+            try {
+                notificationScheduler.scheduleHabitReminder(entity)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("HomeViewModel", "Could not schedule the habit reminder", e)
+            }
         }
     }
-
-
 
     fun onWeekStatisticsClicked(){
         _uiState.update { it.copy(showStatisticsPanel = true) }
@@ -234,30 +265,20 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    private fun hideStreakPanel() {
+    fun hideStreakPanel() {
         streakPanelJob?.cancel()
         _uiState.update { it.copy(showStreakPanel = false) }
-    }
-
-    private fun getCurrentDate(today: LocalDate): String {
-        val formatter = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault())
-        return "Today's ${today.format(formatter).replaceFirstChar { it.uppercase() }}"
     }
 
     private fun calculateWeekStats(
         completions: List<HabitCompletionEntity>,
         today: LocalDate
     ): List<DayStat> {
-        val startOfWeek = today.with(DayOfWeek.MONDAY)
-        val dayNames = listOf("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su")
-
-        return dayNames.mapIndexed { index, shortName ->
-            val date = startOfWeek.plusDays(index.toLong())
-            val value = when {
-                date.isAfter(today) -> -1
-                else -> completions.count { it.date == date.toString() }
-            }
-            DayStat(shortName = shortName, value = value)
+        val monday = today.with(DayOfWeek.MONDAY)
+        val counts = completions.groupingBy { it.date }.eachCount()
+        return List(7) { index ->
+            val date = monday.plusDays(index.toLong())
+            DayStat(date, if (date.isAfter(today)) null else counts[date.toString()] ?: 0)
         }
     }
 }

@@ -16,6 +16,7 @@ import com.rywent.pixelhabit.presentation.components.habit.HabitData
 fun StepPreviewAndCreate(
     habit: HabitData,
     isEditing: Boolean,
+    isSaving: Boolean = false,
     onCreateHabit: () -> Unit
 ) {
     Column(
@@ -52,6 +53,7 @@ fun StepPreviewAndCreate(
 
         Button(
             onClick = onCreateHabit,
+            enabled = !isSaving,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(64.dp),
@@ -61,7 +63,11 @@ fun StepPreviewAndCreate(
             )
         ) {
             Text(
-                text = if (isEditing) "Save Changes" else "Create Habit",
+                text = when {
+                    isSaving -> "Saving…"
+                    isEditing -> "Save Changes"
+                    else -> "Create Habit"
+                },
                 fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold
             )
