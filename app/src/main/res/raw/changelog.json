@@ -1,6 +1,44 @@
 {
   "versions": [
     {
+      "version": "0.1.2",
+      "releaseDate": "December 9, 2026",
+      "sections": [
+        {
+          "header": "Improvements",
+          "icon": "upgrade",
+          "items": [
+            {
+              "title": "Welcome to PixelHabit",
+              "description": "Set an optional display name and choose a theme when getting started. Change your name anytime from Settings."
+            },
+            {
+              "title": "Flexible Habit Tracking",
+              "description": "Log habits whenever you like, follow a schedule, or set a weekly or monthly check-in goal."
+            },
+            {
+              "title": "Habit Categories",
+              "description": "Create a category from the habit form and keep working on the same draft."
+            }
+          ]
+        },
+        {
+          "header": "Fixes",
+          "icon": "bug_report",
+          "items": [
+            {
+              "title": "Habit Form",
+              "description": "Swiping down no longer closes the habit form."
+            },
+            {
+              "title": "Routine Tabs",
+              "description": "The routine screen has a clearer title and tabs that fit across the screen."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.1.1",
       "releaseDate": "December 6, 2026",
       "sections": [
