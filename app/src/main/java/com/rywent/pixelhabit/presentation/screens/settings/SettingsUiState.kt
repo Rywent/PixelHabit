@@ -4,6 +4,7 @@ import com.rywent.pixelhabit.presentation.screens.settings.components.ExportStat
 import com.rywent.pixelhabit.presentation.screens.settings.components.ImportState
 
 data class SettingsUiState(
+    val displayName: String = "",
     val habitRemindersEnabled: Boolean = true,
     val streakNotificationsEnabled: Boolean = true,
     val motivationEnabled: Boolean = true,

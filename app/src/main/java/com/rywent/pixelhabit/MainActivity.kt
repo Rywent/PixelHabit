@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -36,11 +37,13 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.rywent.pixelhabit.notifications.habit.HabitNotificationScheduler
 import com.rywent.pixelhabit.notifications.motivation.MotivationNotificationScheduler
+import com.rywent.pixelhabit.data.repository.UserRepository
 import com.rywent.pixelhabit.presentation.components.MainBottomNavigationBar
 import com.rywent.pixelhabit.presentation.navigation.AppNavigation
 import com.rywent.pixelhabit.presentation.navigation.Screen
 import com.rywent.pixelhabit.presentation.navigation.isMainRoute
 import com.rywent.pixelhabit.presentation.screens.focus.FocusImmersiveHolder
+import com.rywent.pixelhabit.presentation.screens.home.WelcomeScreen
 import com.rywent.pixelhabit.presentation.screens.home.panels.weekStatistics.StatisticsPeriod
 import com.rywent.pixelhabit.ui.theme.PixelHabitTheme
 import com.rywent.pixelhabit.ui.theme.AppearancePreferences
@@ -60,7 +63,10 @@ class MainActivity : ComponentActivity() {
     lateinit var motivationNotificationScheduler: MotivationNotificationScheduler
     @Inject
     lateinit var appearance: AppearancePreferences
+    @Inject
+    lateinit var userRepository: UserRepository
     private val widgetDestination = MutableStateFlow<HabitWidgetDestination?>(null)
+    private val showWelcome = MutableStateFlow<Boolean?>(null)
 
     companion object {
         private const val TAG = "MainActivity"
@@ -83,9 +89,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         readWidgetDestination(intent)
 
-        requestNotificationPermission()
-        lifecycleScope.launch { habitNotificationScheduler.refreshHabitReminders() }
-        lifecycleScope.launch { motivationNotificationScheduler.refreshNotifications() }
+        val onboarding = getSharedPreferences("onboarding", MODE_PRIVATE)
+        lifecycleScope.launch {
+            val user = userRepository.ensureDefaultUser()
+            showWelcome.value = !onboarding.getBoolean("complete", false) &&
+                (user.name.isBlank() || user.name == UserRepository.DEFAULT_USER_NAME)
+        }
 
         setContent {
             val themeMode by appearance.themeMode.collectAsStateWithLifecycle()
@@ -97,6 +106,29 @@ class MainActivity : ComponentActivity() {
                 }
             }
             PixelHabitTheme(darkTheme = darkTheme) {
+                val welcome by showWelcome.collectAsStateWithLifecycle()
+                when (welcome) {
+                    null -> {
+                        Surface(modifier = Modifier.fillMaxSize()) {}
+                        return@PixelHabitTheme
+                    }
+                    true -> {
+                        WelcomeScreen(themeMode, appearance::setThemeMode) { name ->
+                            lifecycleScope.launch {
+                                userRepository.updateUserName(UserRepository.DEFAULT_USER_ID, name)
+                                onboarding.edit().putBoolean("complete", true).apply()
+                                showWelcome.value = false
+                            }
+                        }
+                        return@PixelHabitTheme
+                    }
+                    false -> Unit
+                }
+                LaunchedEffect(Unit) {
+                    requestNotificationPermission()
+                    habitNotificationScheduler.refreshHabitReminders()
+                    motivationNotificationScheduler.refreshNotifications()
+                }
                 val navController = rememberNavController()
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = navBackStackEntry?.destination?.route

@@ -43,7 +43,16 @@ class SettingsViewModel @Inject constructor(
     private var pendingBackup: BackupManager.BackupSnapshot? = null
 
 
+    fun setDisplayName(name: String) {
+        viewModelScope.launch { userRepository.updateUserName(userId, name) }
+    }
+
     init {
+        viewModelScope.launch {
+            userRepository.getUserFlow(userId).collect { user ->
+                _uiState.update { it.copy(displayName = user?.name.orEmpty()) }
+            }
+        }
         loadSettings()
     }
 

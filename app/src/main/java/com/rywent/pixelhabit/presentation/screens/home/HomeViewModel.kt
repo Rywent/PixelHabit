@@ -12,6 +12,7 @@ import com.rywent.pixelhabit.data.repository.UserRepository
 import com.rywent.pixelhabit.data.utils.isScheduledDay
 import com.rywent.pixelhabit.notifications.habit.HabitNotificationScheduler
 import com.rywent.pixelhabit.presentation.components.habit.HabitData
+import com.rywent.pixelhabit.presentation.screens.habits.components.LifestyleData
 import com.rywent.pixelhabit.presentation.screens.home.components.DayStat
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -50,7 +51,6 @@ class HomeViewModel @Inject constructor(
     }
 
     init {
-        _uiState.update { it.copy(userName = getUserName()) }
         collectLifestyles()
         collectUserStreak()
         refreshToday()
@@ -69,7 +69,10 @@ class HomeViewModel @Inject constructor(
     private fun collectUserStreak() {
         viewModelScope.launch {
             userRepository.getUserFlow(userId).collect { user ->
-                user?.let { handleStreakUpdate(it.currentStreak, it.bestStreak) }
+                if (user != null) {
+                    _uiState.update { it.copy(userName = user.name) }
+                    handleStreakUpdate(user.currentStreak, user.bestStreak)
+                }
             }
         }
     }
@@ -177,6 +180,10 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    suspend fun createHabitCategory(category: LifestyleData) {
+        lifestyleRepository.insertLifestyle(category.toEntity(userId))
+    }
+
     fun createHabit(habit: HabitData) {
         viewModelScope.launch {
             val habitEntity = habit.toEntity(userId)
@@ -231,8 +238,6 @@ class HomeViewModel @Inject constructor(
         streakPanelJob?.cancel()
         _uiState.update { it.copy(showStreakPanel = false) }
     }
-
-    private fun getUserName(): String = "Rywent"
 
     private fun getCurrentDate(today: LocalDate): String {
         val formatter = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault())

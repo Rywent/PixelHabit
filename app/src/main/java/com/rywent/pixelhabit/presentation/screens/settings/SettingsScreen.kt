@@ -12,6 +12,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.rounded.Backup
@@ -30,6 +31,7 @@ import androidx.navigation.NavController
 import com.rywent.pixelhabit.presentation.screens.about.AboutBottomSheet
 import com.rywent.pixelhabit.presentation.screens.about.AboutScreen
 import com.rywent.pixelhabit.presentation.screens.settings.components.BackupPanel
+import com.rywent.pixelhabit.presentation.screens.home.DISPLAY_NAME_LIMIT
 import com.rywent.pixelhabit.ui.theme.ThemeMode
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -43,6 +45,8 @@ fun SettingsScreen(
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     var showBackupPanel by remember { mutableStateOf(false) }
     var showThemeSheet by rememberSaveable { mutableStateOf(false) }
+    var showNameEditor by rememberSaveable { mutableStateOf(false) }
+    var nameDraft by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
     val appVersion = remember(context) {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName
@@ -144,6 +148,18 @@ fun SettingsScreen(
 
             item {
                 SettingsOption(
+                    icon = Icons.Default.Person,
+                    title = "Display name",
+                    subtitle = uiState.displayName.ifBlank { "Optional" },
+                    onClick = {
+                        nameDraft = uiState.displayName
+                        showNameEditor = true
+                    }
+                )
+            }
+
+            item {
+                SettingsOption(
                     icon = Icons.Default.Palette,
                     title = "App theme",
                     subtitle = themeMode.label,
@@ -169,6 +185,30 @@ fun SettingsScreen(
 
     if(uiState.showAboutSheet){
         AboutScreen({viewModel.onDismissAbout()})
+    }
+
+    if (showNameEditor) {
+        AlertDialog(
+            onDismissRequest = { showNameEditor = false },
+            title = { Text("Display name") },
+            text = {
+                OutlinedTextField(
+                    value = nameDraft,
+                    onValueChange = { nameDraft = it.take(DISPLAY_NAME_LIMIT) },
+                    label = { Text("Your name (optional)") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.setDisplayName(nameDraft.trim())
+                    showNameEditor = false
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNameEditor = false }) { Text("Cancel") }
+            }
+        )
     }
 
     if (showThemeSheet) {
