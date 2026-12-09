@@ -8,11 +8,23 @@
 
 PixelHabit - A beautiful, minimalist habit tracker for Android, built with Material 3 design style
 
-## Demo
+## Welcome
+Set your **name**, choose a **theme**, and decide whether to enable **reminders**. The welcome guide then shows you how to get started with your first habit.
 
-https://github.com/user-attachments/assets/3df384cc-11e6-46b5-9112-4396a1b8a2db
+<p align="center">
+  <img src="imgs/examples/welcome/welcome-main.png" width="200" alt="Welcome to PixelHabit">
+  <img src="imgs/examples/welcome/welcome-name.png" width="200" alt="Enter your display name">
+</p>
 
-[Open the demo video (MP4)](imgs/videos/video.mp4)
+<p align="center">
+  <img src="imgs/examples/welcome/welcome-theme-light.png" width="200" alt="Choose the light theme">
+  <img src="imgs/examples/welcome/welcome-theme-dark.png" width="200" alt="Choose the dark theme">
+</p>
+
+<p align="center">
+  <img src="imgs/examples/welcome/welcome-permissions.png" width="200" alt="Set up reminder permissions">
+  <img src="imgs/examples/welcome/welcome-end.png" width="200" alt="Finish setup and start tracking habits">
+</p>
 
 ## Main Screen
 View **key information**, **statistics**, **streaks**, and **habits for today**, with the option to **quickly** complete them.
