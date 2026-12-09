@@ -140,40 +140,42 @@ fun ScheduleSection(
                 }
             }
 
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = 4.dp),
-                thickness = DividerDefaults.Thickness,
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
-            )
+            if (activeDays.isNotEmpty()) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 4.dp),
+                    thickness = DividerDefaults.Thickness,
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
+                )
 
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                shortDays.forEachIndexed { index, day ->
-                    val isActive = activeDays.contains(day)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (isActive) color
-                                    else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                                )
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = daysOfWeek[index],
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (isActive)
-                                MaterialTheme.colorScheme.onSurface
-                            else
-                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                            fontWeight = if (isActive) FontWeight.Medium else FontWeight.Normal
-                        )
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    shortDays.forEachIndexed { index, day ->
+                        val isActive = activeDays.contains(day)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (isActive) color
+                                        else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                                    )
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = daysOfWeek[index],
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (isActive)
+                                    MaterialTheme.colorScheme.onSurface
+                                else
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                fontWeight = if (isActive) FontWeight.Medium else FontWeight.Normal
+                            )
+                        }
                     }
                 }
             }

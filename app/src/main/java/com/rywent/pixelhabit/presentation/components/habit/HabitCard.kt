@@ -1,5 +1,9 @@
 package com.rywent.pixelhabit.presentation.components.habit
 
+import com.rywent.pixelhabit.data.utils.HabitTarget
+import com.rywent.pixelhabit.data.utils.HabitTargetPeriod
+import com.rywent.pixelhabit.data.utils.isFlexibleHabit
+import java.time.LocalDate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -102,7 +106,9 @@ fun HabitCard(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
 
-                            if (habit.timeOfDay.isNotEmpty()) {
+                            if (habit.timeOfDay.isNotEmpty() &&
+                                !(habit.flexible && habit.timeOfDay.equals("anytime", ignoreCase = true))
+                            ) {
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Icon(
                                     imageVector = habit.timeOfDayIcon,
@@ -142,62 +148,66 @@ fun HabitCard(
                         }
                     }
 
-                    Spacer(modifier = Modifier.width(16.dp))
+                    if (habit.progressGoal > 0) {
+                        Spacer(modifier = Modifier.width(16.dp))
 
-                    Column(horizontalAlignment = Alignment.End) {
-                        CustomCircularProgress(
-                            progress = habit.weeklyProgress,
-                            size = 68.dp,
-                            strokeWidth = 6.5.dp
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.LocalFireDepartment,
-                                contentDescription = null,
-                                tint = Color(0xFFFB923C),
-                                modifier = Modifier.size(20.dp)
+                        Column(horizontalAlignment = Alignment.End) {
+                            CustomCircularProgress(
+                                progress = habit.goalProgress,
+                                size = 68.dp,
+                                strokeWidth = 6.5.dp
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "${habit.currentStreak}",
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFFB923C),
-                                fontSize = 17.sp
-                            )
+
+                            if (!habit.flexible) {
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.LocalFireDepartment,
+                                        contentDescription = null,
+                                        tint = Color(0xFFFB923C),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "${habit.currentStreak}",
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFFFB923C),
+                                        fontSize = 17.sp
+                                    )
+                                }
+                            }
                         }
                     }
                 }
 
-                if (habit.weeklyGoal > 0) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 20.dp),
-                        thickness = DividerDefaults.Thickness,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                    thickness = DividerDefaults.Thickness,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (habit.progressGoal > 0) {
+                            "${habit.progressDone}/${habit.progressGoal} ${habit.progressPeriod}"
+                        } else "${habit.progressDone} check-ins ${habit.progressPeriod}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    if (!habit.flexible && habit.bestStreak > 0) {
                         Text(
-                            text = "${habit.weeklyDone}/${habit.weeklyGoal} this week",
+                            text = "Best • ${habit.bestStreak}d",
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                         )
-
-                        if (habit.bestStreak > 0) {
-                            Text(
-                                text = "Best • ${habit.bestStreak}d",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                            )
-                        }
                     }
                 }
             }
@@ -227,5 +237,18 @@ data class HabitData(
     val lifestyleId: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
-    val isScheduledToday: Boolean = false
-)
+    val isScheduledToday: Boolean = false,
+    val monthlyDone: Int = 0
+) {
+    private val target = HabitTarget.parse(frequency)
+    internal val flexible = isFlexibleHabit(frequency)
+    private val monthly = target?.period == HabitTargetPeriod.Month
+    internal val progressGoal: Int
+        get() = target?.goalFor(LocalDate.now()) ?: weeklyGoal
+    internal val progressDone: Int
+        get() = if (monthly) monthlyDone else weeklyDone
+    internal val progressPeriod: String
+        get() = if (monthly) "this month" else "this week"
+    internal val goalProgress: Float
+        get() = if (progressGoal > 0) (progressDone.toFloat() / progressGoal).coerceIn(0f, 1f) else 0f
+}

@@ -5,6 +5,7 @@ import androidx.compose.material.icons.filled.QuestionMark
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.rywent.pixelhabit.data.local.entity.HabitCompletionEntity
 import com.rywent.pixelhabit.data.local.entity.LifestyleEntity
 import com.rywent.pixelhabit.data.mapper.toEntity
 import com.rywent.pixelhabit.data.mapper.toHabitData
@@ -29,6 +30,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import java.time.DayOfWeek
 import java.time.LocalDate
 import javax.inject.Inject
 
@@ -74,7 +76,7 @@ class HabitsViewModel @Inject constructor(
             val todayFocus = focusRepository.getTodayFocusSecondsForHabit(habitId).firstOrNull() ?: 0
             val weeklyFocus = focusRepository.getWeeklyFocusSecondsForHabit(habitId).firstOrNull() ?: 0
 
-            val habitData = habit?.toHabitData()
+            val habitData = habit?.toHabitData()?.withPeriodCounts(completions, LocalDate.now())
 
             _uiState.update {
                 it.copy(
@@ -142,7 +144,7 @@ class HabitsViewModel @Inject constructor(
 
                 _uiState.update { state ->
                     state.copy(
-                        selectedHabit = freshHabit?.toHabitData(),
+                        selectedHabit = freshHabit?.toHabitData()?.withPeriodCounts(completions, LocalDate.now()),
                         selectedHabitCompletions = completions
                     )
                 }
@@ -372,8 +374,12 @@ class HabitsViewModel @Inject constructor(
 
     fun createLifestyle(lifestyle: LifestyleData) {
         viewModelScope.launch {
-            lifestyleRepository.insertLifestyle(lifestyle.toEntity(userId))
+            createHabitCategory(lifestyle)
         }
+    }
+
+    suspend fun createHabitCategory(category: LifestyleData) {
+        lifestyleRepository.insertLifestyle(category.toEntity(userId))
     }
 
     fun saveQuest(quest: QuestData) {
@@ -447,38 +453,23 @@ class HabitsViewModel @Inject constructor(
         habitDataJob = viewModelScope.launch {
             habitRepository.resetWeeklyProgressIfNeeded(userId)
             habitRepository.refreshStreaks(userId)
-            val startOfWeek = today.with(java.time.DayOfWeek.MONDAY).toString()
             val todayString = today.toString()
+            val rangeStart = minOf(today.with(DayOfWeek.MONDAY), today.withDayOfMonth(1)).toString()
 
             combine(
                 habitRepository.getAllHabits(userId),
                 habitRepository.getCompletionsByDate(todayString),
-                habitRepository.getWeekCompletionsFlow(startOfWeek, todayString)
-            ) { habits, todayCompletions, weekCompletions ->
+                habitRepository.getWeekCompletionsFlow(rangeStart, todayString)
+            ) { habits, todayCompletions, periodCompletions ->
                 val completedIds = todayCompletions.filter { it.completed }.map { it.habitId }.toSet()
-
-                val weeklyDoneMap = weekCompletions
-                    .filter { it.completed }
-                    .groupBy { it.habitId }
-                    .mapValues { it.value.size }
-
+                val completionsByHabit = periodCompletions.groupBy { it.habitId }
                 habits.map { entity ->
-                    var weeklyDone = weeklyDoneMap[entity.id] ?: 0
-
-                    val weeklyGoal = entity.weeklyGoal
-                    if (weeklyDone > weeklyGoal) {
-                        weeklyDone = weeklyGoal
-                    }
-
-                    val weeklyProgress = if (weeklyGoal > 0) {
-                        (weeklyDone.toFloat() / weeklyGoal).coerceIn(0f, 1f)
-                    } else 0f
-
-                    entity.toHabitData().copy(
+                    entity.toHabitData().withPeriodCounts(
+                        completionsByHabit[entity.id].orEmpty(),
+                        today
+                    ).copy(
                         isCompletedToday = entity.id in completedIds,
-                        isScheduledToday = isScheduledDay(entity, today),
-                        weeklyDone = weeklyDone,
-                        weeklyProgress = weeklyProgress
+                        isScheduledToday = isScheduledDay(entity, today)
                     )
                 }
             }.collect { allHabits ->
@@ -488,12 +479,27 @@ class HabitsViewModel @Inject constructor(
         }
     }
 
+    private fun HabitData.withPeriodCounts(
+        completions: List<HabitCompletionEntity>,
+        today: LocalDate
+    ): HabitData {
+        val todayString = today.toString()
+        val weekStart = today.with(DayOfWeek.MONDAY).toString()
+        val monthStart = today.withDayOfMonth(1).toString()
+        val weekCount = completions.count { it.completed && it.date in weekStart..todayString }
+        return copy(
+            weeklyDone = weekCount,
+            weeklyProgress = if (weeklyGoal > 0) (weekCount.toFloat() / weeklyGoal).coerceAtMost(1f) else 0f,
+            monthlyDone = completions.count { it.completed && it.date in monthStart..todayString }
+        )
+    }
+
     private fun calculateStats(habits: List<HabitData>) {
         val totalHabitCount = habits.size
-        val habitsCompleted = habits.count { it.weeklyDone >= it.weeklyGoal }
-
-        val totalWeeklyGoal = habits.sumOf { it.weeklyGoal }
-        val totalWeeklyDone = habits.sumOf { it.weeklyDone }
+        val weeklyHabits = habits.filter { it.weeklyGoal > 0 }
+        val habitsCompleted = weeklyHabits.count { it.weeklyDone >= it.weeklyGoal }
+        val totalWeeklyGoal = weeklyHabits.sumOf { it.weeklyGoal }
+        val totalWeeklyDone = weeklyHabits.sumOf { minOf(it.weeklyDone, it.weeklyGoal) }
         val completionRate = if (totalWeeklyGoal > 0) {
             ((totalWeeklyDone.toFloat() / totalWeeklyGoal) * 100).coerceIn(0f, 100f)
         } else 0f

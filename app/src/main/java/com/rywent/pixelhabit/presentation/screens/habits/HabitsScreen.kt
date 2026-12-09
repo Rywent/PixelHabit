@@ -101,7 +101,7 @@ fun HabitsScreen(
             Column(modifier = Modifier.padding(start = 15.dp, end = 15.dp)) {
                 Spacer(modifier = Modifier.height(15.dp))
                 Text(
-                    text = "Habits",
+                    text = "Your routine",
                     fontSize = 46.sp,
                     style = MaterialTheme.typography.displayMedium,
                     color = MaterialTheme.colorScheme.onSurface
@@ -173,6 +173,7 @@ fun HabitsScreen(
             CreateHabitPanel(
                 onDismiss = { viewModel.onDismissCreateHabitPanel() },
                 lifestyles = uiState.lifestyles,
+                onCreateLifestyle = viewModel::createHabitCategory,
                 onHabitCreated = { habit ->
                     viewModel.createHabit(habit)
                 },
@@ -258,6 +259,7 @@ fun HabitsScreen(
             HabitFormPanel(
                 onDismiss = { viewModel.onDismissEditHabitPanel() },
                 lifestyles = uiState.lifestyles,
+                onCreateLifestyle = viewModel::createHabitCategory,
                 onSave = { updatedHabit ->
                     viewModel.updateHabit(updatedHabit)
                 },

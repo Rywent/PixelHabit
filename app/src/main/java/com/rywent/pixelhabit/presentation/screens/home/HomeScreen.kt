@@ -236,6 +236,7 @@ fun HomeScreen(
             CreateHabitPanel(
                 onDismiss = { viewModel.onDismissCreateHabitPanel() },
                 lifestyles = uiState.lifestyles,
+                onCreateLifestyle = viewModel::createHabitCategory,
                 onHabitCreated = { habit ->
                     viewModel.createHabit(habit)
                 }

@@ -18,12 +18,15 @@ import androidx.compose.material.icons.filled.NightlightRound
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.WbTwilight
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,6 +39,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rywent.pixelhabit.data.utils.HabitTarget
+import com.rywent.pixelhabit.data.utils.HabitTargetPeriod
+import com.rywent.pixelhabit.data.utils.NO_HABIT_SCHEDULE
 import com.rywent.pixelhabit.presentation.components.customElements.ErrorPanel
 import com.rywent.pixelhabit.presentation.components.customElements.PixelSliderProgress
 import com.rywent.pixelhabit.presentation.components.habit.HabitData
@@ -49,6 +55,7 @@ import com.rywent.pixelhabit.presentation.screens.habits.creationPanels.habits.S
 import com.rywent.pixelhabit.presentation.screens.habits.creationPanels.habits.StepNavigationBar
 import com.rywent.pixelhabit.presentation.screens.habits.creationPanels.habits.StepPreviewAndCreate
 import com.rywent.pixelhabit.presentation.screens.habits.creationPanels.habits.StepTimeOfDay
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -57,6 +64,7 @@ import java.util.UUID
 fun HabitFormPanel(
     onDismiss: () -> Unit,
     lifestyles: List<LifestyleData>,
+    onCreateLifestyle: suspend (LifestyleData) -> Unit,
     onSave: (HabitData) -> Unit,
     editingHabit: HabitData? = null,
     initialLifestyleId: String? = null
@@ -74,19 +82,25 @@ fun HabitFormPanel(
     var habitDescription by remember(editingHabit) { mutableStateOf(editingHabit?.description ?: "") }
     var selectedIcon by remember(editingHabit) { mutableStateOf(editingHabit?.icon ?: Icons.Default.Favorite) }
     var selectedColor by remember(editingHabit) { mutableStateOf(editingHabit?.habitColor ?: Color(0xFF4CAF50)) }
-    var selectedCategory by remember(editingHabit, defaultCategory) {
+    var selectedCategory by remember(editingHabit?.id, initialLifestyleId) {
         mutableStateOf(
-            lifestyles.firstOrNull { it.name == editingHabit?.lifestyleName } ?: defaultCategory
+            lifestyles.firstOrNull { it.id == editingHabit?.lifestyleId }
+                ?: lifestyles.firstOrNull { it.name == editingHabit?.lifestyleName }
+                ?: defaultCategory
         )
     }
 
+    val initialTarget = HabitTarget.parse(editingHabit?.frequency.orEmpty())
     val initialFrequency = when {
+        initialTarget?.period == HabitTargetPeriod.Week -> "weekly_goal"
+        initialTarget?.period == HabitTargetPeriod.Month -> "monthly_goal"
+        editingHabit?.frequency == NO_HABIT_SCHEDULE -> "anytime"
         editingHabit?.frequency == "Every day" -> "every_day"
         editingHabit?.frequency == "Weekdays" -> "weekdays"
         editingHabit?.frequency == "Weekends" -> "weekends"
         editingHabit?.frequency == "Every other day" -> "every_other_day"
         editingHabit?.customDays?.isNotBlank() == true || editingHabit?.frequency?.contains(",") == true -> "custom"
-        else -> "every_day"
+        else -> "anytime"
     }
 
     var selectedFrequency by remember(editingHabit) { mutableStateOf(initialFrequency) }
@@ -96,12 +110,18 @@ fun HabitFormPanel(
         )
     }
 
-    val initialTimeOfDay = editingHabit?.timeOfDay?.lowercase() ?: "morning"
+    var targetCount by remember(editingHabit) { mutableStateOf(initialTarget?.count ?: 3) }
+    val habitId = remember(editingHabit?.id) { editingHabit?.id ?: UUID.randomUUID().toString() }
+    val initialTimeOfDay = editingHabit?.timeOfDay?.lowercase() ?: "anytime"
     var selectedTimeOfDay by remember(editingHabit) { mutableStateOf(initialTimeOfDay) }
     var selectedSpecificTime by remember(editingHabit) { mutableStateOf(editingHabit?.specificTime) }
 
     var showIconPicker by remember { mutableStateOf(false) }
     var showColorPicker by remember { mutableStateOf(false) }
+    var showNewCategory by remember { mutableStateOf(false) }
+    var categoryDraft by remember { mutableStateOf("") }
+    var categoryError by remember { mutableStateOf<String?>(null) }
+    var savingCategory by remember { mutableStateOf(false) }
 
     val pagerState = rememberPagerState(pageCount = { 6 })
     val coroutineScope = rememberCoroutineScope()
@@ -118,11 +138,13 @@ fun HabitFormPanel(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        sheetGesturesEnabled = false,
+        dragHandle = null
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 20.dp)
+                .padding(start = 20.dp, end = 20.dp, top = 12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -197,16 +219,24 @@ fun HabitFormPanel(
 
                     2 -> StepCategory(
                         lifestyles = lifestyles,
-                        selectedCategoryName = selectedCategory.name,
-                        onCategorySelected = {
-                            selectedCategory = it
+                        selectedCategoryId = selectedCategory.id,
+                        onCategorySelected = { selectedCategory = it },
+                        onCreateCategory = {
+                            categoryDraft = ""
+                            categoryError = null
+                            showNewCategory = true
                         }
                     )
 
                     3 -> StepFrequency(
                         selectedFrequency = selectedFrequency,
                         selectedCustomDays = selectedCustomDays,
-                        onFrequencySelected = { selectedFrequency = it },
+                        targetCount = targetCount,
+                        onTargetCountChange = { targetCount = it },
+                        onFrequencySelected = {
+                            selectedFrequency = it
+                            if (it == "weekly_goal") targetCount = targetCount.coerceAtMost(7)
+                        },
                         onCustomDaysSelected = { selectedCustomDays = it }
                     )
 
@@ -222,83 +252,61 @@ fun HabitFormPanel(
                         onSpecificTimeSelected = { selectedSpecificTime = it }
                     )
 
-                    5 -> StepPreviewAndCreate(
-                        habitName = habitName,
-                        description = habitDescription,
-                        selectedIcon = selectedIcon,
-                        selectedColor = selectedColor,
-                        selectedCategory = selectedCategory.name,
-                        selectedCategoryColor = selectedCategory.iconColor,
-                        selectedCategoryIcon = selectedCategory.icon,
-                        selectedFrequency = selectedFrequency,
-                        selectedTimeOfDay = selectedTimeOfDay,
-                        selectedCustomDays = selectedCustomDays,
-                        selectedSpecificTime = selectedSpecificTime,
-                        isEditing = isEditing,
-                        onCreateHabit = {
-                            val weeklyGoal = when (selectedFrequency) {
-                                "every_day" -> 7
-                                "weekdays" -> 5
-                                "weekends" -> 2
-                                "every_other_day" -> 4
-                                "custom" -> selectedCustomDays.size
-                                else -> 7
-                            }
-
-                            val customDaysString = when (selectedFrequency) {
-                                "every_day" -> listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-                                "weekdays" -> listOf("Mon", "Tue", "Wed", "Thu", "Fri")
-                                "weekends" -> listOf("Sat", "Sun")
-                                "every_other_day" -> listOf("Mon", "Wed", "Fri", "Sun")
-                                "custom" -> selectedCustomDays
-                                else -> listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-                            }.joinToString(",")
-
-                            val habit = HabitData(
-                                id = editingHabit?.id ?: UUID.randomUUID().toString(),
-                                description = habitDescription,
-                                name = habitName.ifBlank { "New Habit" },
-                                icon = selectedIcon,
-                                frequency = when (selectedFrequency) {
-                                    "every_day" -> "Every day"
-                                    "weekdays" -> "Weekdays"
-                                    "weekends" -> "Weekends"
-                                    "every_other_day" -> "Every other day"
-                                    "custom" -> {
-                                        val dayShortcuts = mapOf(
-                                            "Monday" to "Mn", "Tuesday" to "Tu", "Wednesday" to "Wd",
-                                            "Thursday" to "Th", "Friday" to "Fr", "Saturday" to "St", "Sunday" to "Sn"
-                                        )
-                                        selectedCustomDays.take(3).joinToString(",") { dayShortcuts[it] ?: it.take(2) } +
-                                                if (selectedCustomDays.size > 3) ", +${selectedCustomDays.size - 3}d" else ""
-                                    }
-                                    else -> "Every day"
-                                },
-                                timeOfDay = selectedTimeOfDay.replaceFirstChar { it.uppercase() },
-                                timeOfDayIcon = when (selectedTimeOfDay) {
-                                    "morning" -> Icons.Default.WbSunny
-                                    "afternoon" -> Icons.Default.WbTwilight
-                                    "evening" -> Icons.Default.NightlightRound
-                                    else -> Icons.Default.Schedule
-                                },
-                                specificTime = selectedSpecificTime,
-                                customDays = customDaysString,
-                                lifestyleName = selectedCategory.name,
-                                lifestyleId = selectedCategory.id,
-                                lifestyleColor = selectedCategory.iconColor,
-                                habitColor = selectedColor,
-                                lifestyleIcon = selectedCategory.icon,
-                                weeklyProgress = editingHabit?.weeklyProgress ?: 0f,
-                                weeklyDone = editingHabit?.weeklyDone ?: 0,
-                                weeklyGoal = weeklyGoal,
-                                currentStreak = editingHabit?.currentStreak ?: 0,
-                                bestStreak = editingHabit?.bestStreak ?: 0,
-                                createdAt = editingHabit?.createdAt ?: System.currentTimeMillis()
-                            )
+                    5 -> {
+                        val target = when (selectedFrequency) {
+                            "weekly_goal" -> HabitTarget(targetCount, HabitTargetPeriod.Week)
+                            "monthly_goal" -> HabitTarget(targetCount, HabitTargetPeriod.Month)
+                            else -> null
+                        }
+                        val days = when (selectedFrequency) {
+                            "every_day" -> listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+                            "weekdays" -> listOf("Mon", "Tue", "Wed", "Thu", "Fri")
+                            "weekends" -> listOf("Sat", "Sun")
+                            "every_other_day" -> listOf("Mon", "Wed", "Fri", "Sun")
+                            "custom" -> selectedCustomDays
+                            else -> emptyList()
+                        }
+                        val frequency = when (selectedFrequency) {
+                            "every_day" -> "Every day"
+                            "weekdays" -> "Weekdays"
+                            "weekends" -> "Weekends"
+                            "every_other_day" -> "Every other day"
+                            "custom" -> days.take(3).joinToString(",") { it.take(2) } +
+                                if (days.size > 3) ", +${days.size - 3}d" else ""
+                            else -> target?.label() ?: NO_HABIT_SCHEDULE
+                        }
+                        val habit = HabitData(
+                            id = habitId,
+                            description = habitDescription,
+                            name = habitName.trim(),
+                            icon = selectedIcon,
+                            frequency = frequency,
+                            timeOfDay = selectedTimeOfDay.replaceFirstChar { it.uppercase() },
+                            timeOfDayIcon = when (selectedTimeOfDay) {
+                                "morning" -> Icons.Default.WbSunny
+                                "afternoon" -> Icons.Default.WbTwilight
+                                "evening" -> Icons.Default.NightlightRound
+                                else -> Icons.Default.Schedule
+                            },
+                            specificTime = selectedSpecificTime,
+                            customDays = days.joinToString(",").ifBlank { null },
+                            lifestyleName = selectedCategory.name,
+                            lifestyleId = selectedCategory.id.ifBlank { null },
+                            lifestyleColor = selectedCategory.iconColor,
+                            habitColor = selectedColor,
+                            lifestyleIcon = selectedCategory.icon,
+                            weeklyProgress = editingHabit?.weeklyProgress ?: 0f,
+                            weeklyDone = editingHabit?.weeklyDone ?: 0,
+                            weeklyGoal = if (target?.period == HabitTargetPeriod.Week) target.count else days.size,
+                            currentStreak = editingHabit?.currentStreak ?: 0,
+                            bestStreak = editingHabit?.bestStreak ?: 0,
+                            createdAt = editingHabit?.createdAt ?: System.currentTimeMillis()
+                        )
+                        StepPreviewAndCreate(habit = habit, isEditing = isEditing) {
                             onSave(habit)
                             onDismiss()
                         }
-                    )
+                    }
                 }
             }
 
@@ -350,6 +358,65 @@ fun HabitFormPanel(
         }
     }
 
+    if (showNewCategory) {
+        AlertDialog(
+            onDismissRequest = { if (!savingCategory) showNewCategory = false },
+            title = { Text("New category") },
+            text = {
+                OutlinedTextField(
+                    value = categoryDraft,
+                    onValueChange = {
+                        categoryDraft = it.take(48)
+                        categoryError = null
+                    },
+                    label = { Text("Category name") },
+                    singleLine = true,
+                    enabled = !savingCategory,
+                    isError = categoryError != null,
+                    supportingText = categoryError?.let { error -> { Text(error) } }
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = categoryDraft.isNotBlank() && !savingCategory,
+                    onClick = {
+                        val name = categoryDraft.trim()
+                        if (lifestyles.any { it.name.equals(name, ignoreCase = true) }) {
+                            categoryError = "This category already exists"
+                        } else {
+                            val category = LifestyleData(
+                                id = UUID.randomUUID().toString(),
+                                name = name,
+                                icon = selectedIcon,
+                                iconColor = selectedColor
+                            )
+                            savingCategory = true
+                            coroutineScope.launch {
+                                try {
+                                    onCreateLifestyle(category)
+                                    selectedCategory = category
+                                    showNewCategory = false
+                                } catch (error: CancellationException) {
+                                    throw error
+                                } catch (_: Exception) {
+                                    categoryError = "Couldn't create the category. Try again."
+                                } finally {
+                                    savingCategory = false
+                                }
+                            }
+                        }
+                    }
+                ) { Text("Create") }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !savingCategory,
+                    onClick = { showNewCategory = false }
+                ) { Text("Cancel") }
+            }
+        )
+    }
+
     if (showIconPicker) {
         ModalBottomSheet(
             onDismissRequest = { showIconPicker = false },
@@ -391,12 +458,14 @@ fun CreateHabitPanel(
     onDismiss: () -> Unit,
     lifestyles: List<LifestyleData>,
     onHabitCreated: (HabitData) -> Unit,
+    onCreateLifestyle: suspend (LifestyleData) -> Unit,
     initialLifestyleId: String? = null
 ) {
     HabitFormPanel(
         onDismiss = onDismiss,
         lifestyles = lifestyles,
         onSave = onHabitCreated,
+        onCreateLifestyle = onCreateLifestyle,
         initialLifestyleId = initialLifestyleId
     )
 }

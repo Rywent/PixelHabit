@@ -10,7 +10,9 @@ import java.util.Locale
 private val weekdays = DayOfWeek.entries.associateBy { it.getDisplayName(TextStyle.SHORT, Locale.US) }
 
 internal class HabitSchedule(habit: HabitEntity) {
-    private val currentDays = habit.customDays?.takeUnless { it.isBlank() } ?: when (habit.frequency) {
+    private val currentDays = if (isFlexibleHabit(habit.frequency)) {
+        NO_HABIT_SCHEDULE
+    } else habit.customDays?.takeUnless { it.isBlank() } ?: when (habit.frequency) {
         "Every day" -> "Mon,Tue,Wed,Thu,Fri,Sat,Sun"
         "Weekdays" -> "Mon,Tue,Wed,Thu,Fri"
         "Weekends" -> "Sat,Sun"
@@ -20,25 +22,36 @@ internal class HabitSchedule(habit: HabitEntity) {
 
     private fun parseDays(days: String) = days.split(',').mapNotNull { weekdays[it.trim()] }.toSet()
 
-    private val current = parseDays(currentDays)
+    private val currentRule = Rule(currentDays)
     private val serializedHistory = habit.scheduleHistory
     private val history = serializedHistory.orEmpty().lineSequence().mapNotNull { entry ->
         val parts = entry.split('=', limit = 2)
         if (parts.size != 2) return@mapNotNull null
         val end = runCatching { LocalDate.parse(parts[0]) }.getOrNull() ?: return@mapNotNull null
-        end to parseDays(parts[1])
+        end to Rule(parts[1])
     }.sortedBy { it.first }.toList()
 
-    fun includes(date: LocalDate): Boolean {
-        val days = history.firstOrNull { (end, _) -> date.isBefore(end) }?.second ?: current
-        return date.dayOfWeek in days
-    }
+    private fun ruleOn(date: LocalDate): Rule =
+        history.firstOrNull { (end, _) -> date.isBefore(end) }?.second ?: currentRule
+
+    fun includes(date: LocalDate): Boolean =
+        ruleOn(date).let { it.flexible || date.dayOfWeek in it.days }
+
+    fun requiresCheckIn(date: LocalDate): Boolean = date.dayOfWeek in ruleOn(date).days
 
     fun nextHistory(updated: HabitEntity, effectiveDate: LocalDate): String? {
-        if (current == HabitSchedule(updated).current) return serializedHistory
+        val updatedRule = HabitSchedule(updated).currentRule
+        if (currentRule.flexible == updatedRule.flexible && currentRule.days == updatedRule.days) {
+            return serializedHistory
+        }
         val lastEnd = history.lastOrNull()?.first
         if (lastEnd != null && !lastEnd.isBefore(effectiveDate)) return serializedHistory
         return listOfNotNull(serializedHistory, "$effectiveDate=$currentDays").joinToString("\n")
+    }
+
+    private inner class Rule(value: String) {
+        val flexible = value == NO_HABIT_SCHEDULE
+        val days = parseDays(value)
     }
 }
 

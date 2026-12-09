@@ -1,23 +1,21 @@
 package com.rywent.pixelhabit.presentation.screens.habits.components
 
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 
 @Composable
 fun TabSwitcher(
@@ -26,87 +24,29 @@ fun TabSwitcher(
     onTabSelected: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val haptic = LocalHapticFeedback.current
-    val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
-    val previousSelectedIndex = remember { mutableIntStateOf(selectedIndex) }
-
-    LaunchedEffect(selectedIndex) {
-        if (selectedIndex != previousSelectedIndex.intValue) {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        }
-        previousSelectedIndex.intValue = selectedIndex
-
-        listState.animateScrollToItem(
-            index = selectedIndex,
-            scrollOffset = 0
-        )
-    }
-
-    LazyRow(
-        state = listState,
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Start,
-        contentPadding = PaddingValues(horizontal = 0.dp)
+    Row(
+        modifier = modifier.fillMaxWidth().selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        items(tabs.size) { index ->
-            val isSelected = index == selectedIndex
-            val pressScaleX = remember { Animatable(1f) }
-
-            LaunchedEffect(isSelected) {
-                if (isSelected) {
-                    pressScaleX.snapTo(1.08f)
-                    pressScaleX.animateTo(
-                        targetValue = 1f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessLow
-                        )
-                    )
-                }
-            }
-
+        tabs.forEachIndexed { index, label ->
+            val selected = index == selectedIndex
             Surface(
-                modifier = Modifier
-                    .padding(horizontal = 5.dp)
-                    .scale(scaleX = pressScaleX.value, scaleY = 1f)
-                    .clickable(
-                        indication = null,
-                        interactionSource = remember { MutableInteractionSource() }
-                    ) {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        scope.launch {
-                            pressScaleX.animateTo(
-                                targetValue = 1.08f,
-                                animationSpec = tween(120, easing = FastOutSlowInEasing)
-                            )
-                            pressScaleX.animateTo(
-                                targetValue = 1f,
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                                    stiffness = Spring.StiffnessLow
-                                )
-                            )
-                        }
-                        onTabSelected(index)
-                    },
-                shape = RoundedCornerShape(50.dp),
-                color = if (isSelected)
-                    MaterialTheme.colorScheme.primary
-                else
-                    MaterialTheme.colorScheme.surfaceContainer,
-                tonalElevation = if (isSelected) 6.dp else 0.dp
+                selected = selected,
+                onClick = { onTabSelected(index) },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(if (selected) 28.dp else 14.dp),
+                color = if (selected) MaterialTheme.colorScheme.primaryContainer
+                    else MaterialTheme.colorScheme.surfaceContainer,
+                contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                    else MaterialTheme.colorScheme.onSurfaceVariant
             ) {
-                Text(
-                    text = tabs[index],
-                    modifier = Modifier.padding(horizontal = 26.dp, vertical = 12.dp),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = if (isSelected)
-                        MaterialTheme.colorScheme.surfaceContainer
-                    else
-                        MaterialTheme.colorScheme.onSurface
-                )
+                Box(
+                    modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+                }
             }
         }
     }

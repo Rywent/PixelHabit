@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -14,8 +16,9 @@ import com.rywent.pixelhabit.presentation.screens.habits.components.LifestyleDat
 @Composable
 fun StepCategory(
     lifestyles: List<LifestyleData>,
-    selectedCategoryName: String,
-    onCategorySelected: (LifestyleData) -> Unit
+    selectedCategoryId: String,
+    onCategorySelected: (LifestyleData) -> Unit,
+    onCreateCategory: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -29,12 +32,14 @@ fun StepCategory(
             modifier = Modifier.padding(vertical = 16.dp)
         )
 
-        Text(
-            text = "This will define the main color and style of your habit",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 24.dp)
-        )
+        FilledTonalButton(
+            onClick = onCreateCategory,
+            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)
+        ) {
+            Icon(Icons.Default.Add, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("New category")
+        }
 
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
@@ -42,8 +47,8 @@ fun StepCategory(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            items(lifestyles) { lifestyle ->
-                val isSelected = lifestyle.name == selectedCategoryName
+            items(lifestyles, key = { it.id }) { lifestyle ->
+                val isSelected = lifestyle.id == selectedCategoryId
 
                 CategoryChoiceCard(
                     lifestyle = lifestyle,

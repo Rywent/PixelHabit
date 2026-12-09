@@ -4,6 +4,9 @@ import com.rywent.pixelhabit.data.local.entity.HabitCompletionEntity
 import com.rywent.pixelhabit.data.local.entity.HabitEntity
 import com.rywent.pixelhabit.data.utils.HabitSchedule
 import com.rywent.pixelhabit.data.utils.HabitStreaks
+import com.rywent.pixelhabit.data.utils.HabitTarget
+import com.rywent.pixelhabit.data.utils.HabitTargetPeriod
+import com.rywent.pixelhabit.data.utils.NO_HABIT_SCHEDULE
 import com.rywent.pixelhabit.data.utils.lostStreakOnRefresh
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -90,6 +93,46 @@ class HabitStreaksTest {
         val habit = habit()
         val valid = mark(habit, 1)
         assertStreaks(1, listOf(habit), listOf(valid, valid.copy(date = "2026-00-01")))
+    }
+
+    @Test
+    fun flexibleHabitsCanBeCheckedInAnyDayAndDoNotRaiseTheDailyStreakThreshold() {
+        val daily = habit()
+        val flexible = listOf(NO_HABIT_SCHEDULE, "3 times per week", "12 times per month")
+            .mapIndexed { index, frequency ->
+                habit("flexible-$index").copy(frequency = frequency, weeklyGoal = 0)
+            }
+        val marks = listOf(mark(daily, 0), mark(daily, 1), mark(flexible.first(), 0))
+        val result = streaks(listOf(daily) + flexible, marks)
+        assertEquals(2, result.forUser())
+        assertEquals(1, result.progressOn(today).scheduled)
+        flexible.forEach { habit ->
+            assertEquals(true, HabitSchedule(habit).includes(today))
+            assertEquals(0, result.forHabit(habit.id))
+        }
+    }
+
+    @Test
+    fun switchingFromFlexibleToFixedKeepsEarlierDaysNeutral() {
+        val flexible = habit().copy(frequency = "3 times per week", weeklyGoal = 3)
+        val fixed = habit()
+        val scheduleHistory = HabitSchedule(flexible).nextHistory(fixed, today)
+        val edited = fixed.copy(scheduleHistory = scheduleHistory)
+        val schedule = HabitSchedule(edited)
+        assertEquals(true, schedule.includes(today.minusDays(1)))
+        assertEquals(false, schedule.requiresCheckIn(today.minusDays(1)))
+        assertEquals(true, schedule.requiresCheckIn(today))
+        assertStreaks(1, listOf(edited), listOf(mark(edited, 1), mark(edited, 0)))
+    }
+
+    @Test
+    fun monthlyTargetAdaptsToShortMonthsAndRoundTripsThroughStoredFrequency() {
+        val target = HabitTarget(31, HabitTargetPeriod.Month)
+        assertEquals(target, HabitTarget.parse(target.label()))
+        assertEquals(28, target.goalFor(LocalDate.of(2026, 2, 1)))
+        assertEquals(29, target.goalFor(LocalDate.of(2028, 2, 1)))
+        assertEquals(31, target.goalFor(LocalDate.of(2026, 3, 1)))
+        assertNull(HabitTarget.parse("8 times per week"))
     }
 
     @Test

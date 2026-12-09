@@ -42,7 +42,7 @@ internal class HabitStreaks(
         return countStreak(firstMark) { date ->
             val mark = schedule.marks[date]
             when {
-                !schedule.includes(date) -> Day.Neutral
+                !schedule.requiresCheckIn(date) -> Day.Neutral
                 mark?.completed == true -> Day.Counts
                 mark?.isPostponed == true -> Day.Neutral
                 else -> Day.Missed
@@ -66,7 +66,7 @@ internal class HabitStreaks(
         var scheduled = 0
         var completed = 0
         for (schedule in schedules.values) {
-            if (!schedule.includes(date)) continue
+            if (!schedule.requiresCheckIn(date)) continue
             val mark = schedule.marks[date]
             if (mark?.isPostponed == true && !mark.completed) continue
             scheduled++
@@ -94,7 +94,8 @@ internal class HabitStreaks(
         val firstDay: LocalDate,
         val marks: Map<LocalDate, HabitCompletionEntity>
     ) {
-        fun includes(date: LocalDate): Boolean = !date.isBefore(firstDay) && schedule.includes(date)
+        fun requiresCheckIn(date: LocalDate): Boolean =
+            !date.isBefore(firstDay) && schedule.requiresCheckIn(date)
     }
 
     private enum class Day { Counts, Neutral, Missed }

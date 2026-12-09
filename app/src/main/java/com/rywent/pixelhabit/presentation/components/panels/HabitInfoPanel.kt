@@ -129,30 +129,32 @@ fun HabitInfoPanel(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                StatChip(
-                    modifier = Modifier.weight(1f),
-                    label = "Current streak",
-                    value = habit.currentStreak.toString(),
-                    unit = "days",
-                    icon = Icons.Rounded.LocalFireDepartment,
-                    color = habit.habitColor
-                )
+            if (!habit.flexible) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    StatChip(
+                        modifier = Modifier.weight(1f),
+                        label = "Current streak",
+                        value = habit.currentStreak.toString(),
+                        unit = "days",
+                        icon = Icons.Rounded.LocalFireDepartment,
+                        color = habit.habitColor
+                    )
 
-                StatChip(
-                    modifier = Modifier.weight(1f),
-                    label = "Best streak",
-                    value = habit.bestStreak.toString(),
-                    unit = "days",
-                    icon = Icons.Rounded.Star,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                    StatChip(
+                        modifier = Modifier.weight(1f),
+                        label = "Best streak",
+                        value = habit.bestStreak.toString(),
+                        unit = "days",
+                        icon = Icons.Rounded.Star,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
             }
-
-            Spacer(modifier = Modifier.height(12.dp))
 
             if (todayFocusSeconds > 0 || weeklyFocusSeconds > 0) {
                 Text(
@@ -193,7 +195,7 @@ fun HabitInfoPanel(
             Spacer(modifier = Modifier.height(24.dp))
 
             Text(
-                text = "Weekly progress",
+                text = if (habit.progressPeriod == "this month") "Monthly progress" else "Weekly progress",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -219,23 +221,24 @@ fun HabitInfoPanel(
                     ) {
                         Column {
                             Text(
-                                text = "${habit.weeklyDone} of ${habit.weeklyGoal}",
+                                text = if (habit.progressGoal > 0) "${habit.progressDone} of ${habit.progressGoal}"
+                                    else habit.progressDone.toString(),
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = habit.habitColor
                             )
                             Text(
-                                text = "completed this week",
+                                text = "completed ${habit.progressPeriod}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Surface(
+                        if (habit.progressGoal > 0) Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = habit.habitColor.copy(alpha = 0.12f)
                         ) {
                             Text(
-                                text = "${(habit.weeklyDone.toFloat() / habit.weeklyGoal * 100).toInt()}%",
+                                text = "${(habit.goalProgress * 100).toInt()}%",
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium,
@@ -244,18 +247,19 @@ fun HabitInfoPanel(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    LinearProgressIndicator(
-                        progress = { if (habit.weeklyGoal > 0) habit.weeklyDone.toFloat() / habit.weeklyGoal else 0f },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(8.dp)
-                            .clip(RoundedCornerShape(4.dp)),
-                        color = habit.habitColor,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                        strokeCap = ProgressIndicatorDefaults.LinearStrokeCap,
-                    )
+                    if (habit.progressGoal > 0) {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        LinearProgressIndicator(
+                            progress = { habit.goalProgress },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(4.dp)),
+                            color = habit.habitColor,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                            strokeCap = ProgressIndicatorDefaults.LinearStrokeCap
+                        )
+                    }
                 }
             }
 
